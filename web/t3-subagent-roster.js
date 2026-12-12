@@ -214,16 +214,37 @@
       color: var(--fg2);
       margin-top: 2px;
     }
-    [data-t3sr-nav-tab="1"] {
-      width: 100%;
-      border: none;
-      background: transparent;
+    #t3sr .t3sr-nav-btn {
+      z-index: 2147483000;
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 10px;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      background: var(--sidebar, var(--bg));
+      color: var(--fg2);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 500;
       text-align: left;
       cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
     }
-    [data-t3sr-nav-tab="1"][aria-current="page"] {
-      background: var(--accent, rgba(128, 128, 128, 0.14));
-      color: var(--foreground, inherit);
+    #t3sr .t3sr-nav-btn.is-docked {
+      border-color: var(--line);
+      box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.12);
+    }
+    #t3sr .t3sr-nav-btn:hover {
+      background: var(--hover);
+      color: var(--fg1);
+    }
+    #t3sr .t3sr-nav-btn[aria-current="page"] {
+      background: var(--hover);
+      color: var(--fg1);
     }
 
     /* Composer trigger: matches t3code-quota-plugin 28x28 ghost button */
@@ -945,6 +966,13 @@
   embedScroll.append(embedInner);
   embed.append(embedScroll);
 
+  const navBtn = el("button", { type: "button", className: "t3sr-nav-btn", onclick: e => {
+    e.preventDefault();
+    e.stopPropagation();
+    openPluginTab();
+  } });
+  navBtn.innerHTML = ICON_PLUG + '<span class="t3sr-nav-lbl">プラグイン</span>';
+
   const quick = box("t3sr-panel t3sr-quick");
   const banner = box("t3sr-panel t3sr-banner");
   const notice = box("t3sr-panel t3sr-notice");
@@ -953,12 +981,12 @@
   quick.setAttribute("role", "dialog");
   notice.setAttribute("role", "status");
   for (const node of [quick, dialog]) node.setAttribute("aria-label", "サブエージェント設定");
-  for (const node of [trigger, embed, quick, banner, notice]) node.hidden = true;
-  root.append(trigger, embed, quick, banner, dialog, notice);
+  for (const node of [trigger, navBtn, embed, quick, banner, notice]) node.hidden = true;
+  root.append(trigger, navBtn, embed, quick, banner, notice, dialog);
 
   let state, base, online = false, loading = false, saving = false, revision = 0;
   let anchor, tab = 0, draft, originalConfig, dirty = false, search = "", onlySubagent = false, previewId = 0, noticeTimer;
-  let pluginTabActive = false, navTabBtn = null, navBound = null;
+  let pluginTabActive = false;
 
   const providers = () => state?.catalog?.providers || [];
   const models = () => providers().flatMap(p => p.models || []);
@@ -1182,7 +1210,7 @@
     resetArmed = false;
     pluginTabActive = false;
     embed.hidden = true;
-    if (navTabBtn) navTabBtn.removeAttribute("aria-current");
+    navBtn.removeAttribute("aria-current");
     if (dialog.open) {
       try { dialog.close(); } catch {}
     }
@@ -1196,15 +1224,20 @@
     pluginTabActive = true;
     dirty = false;
     resetArmed = false;
-    if (navTabBtn) navTabBtn.setAttribute("aria-current", "page");
+    navBtn.setAttribute("aria-current", "page");
     renderSettings();
     schedule();
   }
 
+  function findSettingsModal() {
+    return [...document.querySelectorAll('[data-slot="dialog-popup"][data-app-modal]')]
+      .find(n => visible(n) && !n.hasAttribute("data-ending-style")) || null;
+  }
+
   function openSettings() {
     setQuick(false);
-    // If T3 Settings modal is already open, switch to the native Plugins tab instead of stacking modals
-    if (document.querySelector('[data-slot="dialog-popup"][data-app-modal]') && document.querySelector("[data-settings-page-scroll]")) {
+    const modal = findSettingsModal();
+    if (modal && modal.querySelector("[data-settings-page-scroll]")) {
       openPluginTab();
       return;
     }
@@ -1212,6 +1245,7 @@
     dirty = false;
     resetArmed = false;
     pluginTabActive = false;
+    embed.hidden = true;
     renderSettings();
     if (!dialog.open) {
       try { dialog.showModal(); } catch { dialog.setAttribute("open", ""); }
@@ -1815,64 +1849,51 @@
   }
   const px = n => Math.round(n) + "px";
 
+  // Zero React DOM mutation: portal navBtn & embed aligned to T3 Settings sidebar/content rects
   function syncSettingsNav(settingsModal, settingsScroll) {
-    if (!settingsModal || !settingsScroll) {
+    if (!settingsModal || !settingsScroll || dialog.open) {
       if (pluginTabActive) {
         pluginTabActive = false;
         embed.hidden = true;
       }
-      if (navTabBtn?.isConnected) {
-        (navTabBtn.closest('[data-t3sr-nav-wrap="1"]') || navTabBtn).remove();
-      }
-      navTabBtn = null;
-      navBound = null;
+      navBtn.hidden = true;
+      navBtn.removeAttribute("aria-current");
       return;
     }
 
     const nav = settingsModal.querySelector('nav[role="navigation"]');
+    const items = nav ? [...nav.querySelectorAll('[data-settings-section]')].filter(visible) : [];
+    const lastItem = items.at(-1);
     if (nav) {
-      if (navBound !== nav) {
-        navBound = nav;
-        nav.addEventListener("click", e => {
-          if (pluginTabActive && !e.target.closest('[data-t3sr-nav-tab="1"]')) {
-            pluginTabActive = false;
-            embed.hidden = true;
-            if (navTabBtn) navTabBtn.removeAttribute("aria-current");
-          }
-        }, true);
-      }
-      if (!nav.querySelector('[data-t3sr-nav-tab="1"]')) {
-        const items = [...nav.querySelectorAll('[data-settings-section]')];
-        const sample = items.filter(n => n.getAttribute("aria-current") !== "page").at(-1) || items.at(-1);
-        if (!sample) return;
-        const b = document.createElement("button");
-        b.type = "button";
-        b.dataset.t3srNavTab = "1";
-        b.className = sample.className;
-        const sampleSpan = sample.querySelector("span");
-        const spanCls = sampleSpan ? sampleSpan.className : "truncate max-md:sr-only";
-        b.innerHTML = ICON_PLUG + `<span class="${spanCls}">プラグイン</span>`;
-        b.addEventListener("click", e => {
-          e.preventDefault();
-          e.stopPropagation();
-          openPluginTab();
+      const navRect = nav.getBoundingClientRect();
+      if (navRect.width >= 36 && navRect.height >= 80) {
+        const height = lastItem ? Math.max(30, Math.round(lastItem.getBoundingClientRect().height)) : 32;
+        const itemRect = lastItem?.getBoundingClientRect();
+        const naturalTop = itemRect ? itemRect.bottom + 4 : navRect.bottom - height - 10;
+        const fitsNatural = !!itemRect && naturalTop >= navRect.top + 4 && naturalTop + height <= navRect.bottom - 6;
+        const top = fitsNatural ? naturalTop : Math.max(navRect.top + 8, navRect.bottom - height - 10);
+        const left = itemRect ? itemRect.left : navRect.left + 8;
+        const width = itemRect ? itemRect.width : Math.max(32, navRect.width - 16);
+        const compact = width < 80;
+        const lbl = navBtn.querySelector(".t3sr-nav-lbl");
+        if (lbl) lbl.hidden = compact;
+        navBtn.style.justifyContent = compact ? "center" : "flex-start";
+        navBtn.title = compact ? "プラグイン" : "";
+        navBtn.classList.toggle("is-docked", !fitsNatural);
+        navBtn.hidden = false;
+        Object.assign(navBtn.style, {
+          left: px(left),
+          top: px(top),
+          width: px(width),
+          height: px(height)
         });
-        const sampleLi = sample.closest("li");
-        if (sampleLi && sampleLi.parentElement) {
-          const li = document.createElement("li");
-          li.className = sampleLi.className;
-          li.dataset.t3srNavWrap = "1";
-          li.append(b);
-          sampleLi.parentElement.append(li);
-        } else if (sample.parentElement) {
-          sample.parentElement.append(b);
-        }
-        navTabBtn = b;
+        if (pluginTabActive) navBtn.setAttribute("aria-current", "page");
+        else navBtn.removeAttribute("aria-current");
+      } else {
+        navBtn.hidden = true;
       }
-      if (navTabBtn) {
-        if (pluginTabActive) navTabBtn.setAttribute("aria-current", "page");
-        else navTabBtn.removeAttribute("aria-current");
-      }
+    } else {
+      navBtn.hidden = true;
     }
 
     embed.hidden = !pluginTabActive;
@@ -1906,8 +1927,8 @@
     const x = v?.offsetLeft || 0, y = v?.offsetTop || 0;
     const w = v?.width || innerWidth, h = v?.height || innerHeight;
 
-    const settingsModal = document.querySelector('[data-slot="dialog-popup"][data-app-modal]');
-    const settingsScroll = settingsModal?.querySelector("[data-settings-page-scroll]") || document.querySelector("[data-settings-page-scroll]");
+    const settingsModal = findSettingsModal();
+    const settingsScroll = settingsModal?.querySelector("[data-settings-page-scroll]") || null;
     syncSettingsNav(settingsModal, settingsScroll);
     const settings = !!settingsModal || !!settingsScroll || /^\/settings(?:\/|$)/.test(location.pathname);
 
@@ -1971,19 +1992,25 @@
     document.head.append(style);
     document.body.append(root);
     new MutationObserver(records => {
-      if (records.some(m => !root.contains(m.target) && !(m.target instanceof Element && m.target.closest('[data-t3sr-nav-wrap="1"],[data-t3sr-nav-tab="1"]')))) schedule();
+      if (records.some(m => !root.contains(m.target))) schedule();
     }).observe(document.documentElement, {
       subtree: true, childList: true, characterData: true,
       attributes: true,
       attributeFilter: ["aria-label", "aria-selected", "aria-pressed", "aria-hidden", "inert", "data-state", "data-active",
-        "class", "style", "data-hidden", "data-theme", "data-t3-quota-pad", "data-model-picker-provider", "data-app-modal", "data-settings-page-scroll"]
+        "class", "style", "data-hidden", "data-theme", "data-t3-quota-pad", "data-model-picker-provider", "data-app-modal", "data-settings-page-scroll", "data-ending-style"]
     });
     document.addEventListener("pointerdown", e => {
       if (!quick.hidden && !quick.contains(e.target) && !trigger.contains(e.target)) setQuick(false);
+      if (pluginTabActive && e.target instanceof Element && e.target.closest('nav[role="navigation"]') && !navBtn.contains(e.target)) {
+        pluginTabActive = false;
+        embed.hidden = true;
+        navBtn.removeAttribute("aria-current");
+      }
     }, true);
     document.addEventListener("keydown", e => {
       if (e.key === "Escape") {
         if (dialog.open) { e.preventDefault(); closeSettings(); }
+        else if (pluginTabActive) { e.preventDefault(); closeSettings(); }
         else if (!quick.hidden) { setQuick(false); trigger.focus(); }
       }
     }, true);
