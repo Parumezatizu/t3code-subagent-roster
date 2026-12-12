@@ -1842,29 +1842,30 @@
         }, true);
       }
       if (!nav.querySelector('[data-t3sr-nav-tab="1"]')) {
-        const sample = [...nav.querySelectorAll('a[href*="/settings/"], button')].find(n => !n.dataset.t3srNavTab && n.getAttribute("aria-current") !== "page")
-          || nav.querySelector('a[href*="/settings/"]');
+        const items = [...nav.querySelectorAll('[data-settings-section]')];
+        const sample = items.filter(n => n.getAttribute("aria-current") !== "page").at(-1) || items.at(-1);
+        if (!sample) return;
         const b = document.createElement("button");
         b.type = "button";
         b.dataset.t3srNavTab = "1";
-        b.className = sample ? sample.className : "flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-sm text-muted-foreground hover:bg-accent hover:text-foreground";
-        b.innerHTML = ICON_PLUG + "<span>プラグイン</span>";
+        b.className = sample.className;
+        const sampleSpan = sample.querySelector("span");
+        const spanCls = sampleSpan ? sampleSpan.className : "truncate max-md:sr-only";
+        b.innerHTML = ICON_PLUG + `<span class="${spanCls}">プラグイン</span>`;
         b.addEventListener("click", e => {
           e.preventDefault();
           e.stopPropagation();
           openPluginTab();
         });
-        // Append into the same list container as the last nav item so layout/spacing matches natively
-        const targetParent = sample?.parentElement?.tagName === "LI"
-          ? sample.parentElement.parentElement
-          : (sample?.parentElement || nav);
-        if (sample?.parentElement?.tagName === "LI") {
+        const sampleLi = sample.closest("li");
+        if (sampleLi && sampleLi.parentElement) {
           const li = document.createElement("li");
+          li.className = sampleLi.className;
           li.dataset.t3srNavWrap = "1";
           li.append(b);
-          targetParent.append(li);
-        } else {
-          targetParent.append(b);
+          sampleLi.parentElement.append(li);
+        } else if (sample.parentElement) {
+          sample.parentElement.append(b);
         }
         navTabBtn = b;
       }
