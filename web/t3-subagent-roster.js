@@ -193,8 +193,10 @@
       box-shadow: 0 0 0 1.5px var(--bg);
     }
 
-    /* Settings page control bar (accessible from bottom-left gear -> /settings/*) */
+    /* Settings page control bar (rendered above T3's z-50 AppRouteModal) */
     #t3sr .t3sr-settings-bar {
+      z-index: 2147483000;
+      pointer-events: auto;
       display: inline-flex;
       align-items: center;
       gap: 8px;
@@ -206,7 +208,7 @@
       color: var(--fg1);
       font: inherit;
       font-size: 11.5px;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.10);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);
     }
     #t3sr .t3sr-settings-bar-lbl {
       display: inline-flex;
@@ -1739,6 +1741,11 @@
   const px = n => Math.round(n) + "px";
 
   function sync() {
+    // Prevent Base UI AppRouteModal from making our sibling portal inert/unclickable
+    if (root.inert) root.inert = false;
+    if (root.hasAttribute("inert")) root.removeAttribute("inert");
+    if (root.getAttribute("aria-hidden") === "true") root.removeAttribute("aria-hidden");
+
     filterPicker();
     const html = document.documentElement;
     const theme = html.dataset.theme || (html.classList.contains("dark") ? "dark" : html.classList.contains("light") ? "light" : "");
@@ -1750,12 +1757,22 @@
     const x = v?.offsetLeft || 0, y = v?.offsetTop || 0;
     const w = v?.width || innerWidth, h = v?.height || innerHeight;
 
-    const settings = /^\/settings(?:\/|$)/.test(location.pathname);
+    const settingsModal = document.querySelector('[data-slot="dialog-popup"][data-app-modal]');
+    const settingsScroll = document.querySelector("[data-settings-page-scroll]");
+    const settings = /^\/settings(?:\/|$)/.test(location.pathname)
+      || /#\/settings(?:\/|$)/.test(location.hash)
+      || !!settingsScroll
+      || (!!settingsModal && /設定|settings/i.test(settingsModal.getAttribute("aria-label") || ""));
     const wasHidden = pill.hidden;
-    pill.hidden = !settings;
-    if (settings) {
+    pill.hidden = !settings || dialog.open;
+    if (!pill.hidden) {
       if (wasHidden || !pill.childElementCount) renderSettingsBar();
-      Object.assign(pill.style, { top: px(y + 10), left: px(x + w - pill.offsetWidth - 14) });
+      const boxRect = settingsModal ? settingsModal.getBoundingClientRect() : null;
+      const barW = pill.offsetWidth || 210;
+      const topPos = boxRect ? Math.max(y + 8, boxRect.top + 10) : (y + 10);
+      const rightEdge = boxRect ? (boxRect.right - 52) : (x + w - 14);
+      const leftPos = Math.max(x + 10, Math.min(rightEdge - barW, x + w - barW - 10));
+      Object.assign(pill.style, { top: px(topPos), left: px(leftPos) });
     }
 
     if (dialog.open) {
@@ -1822,8 +1839,8 @@
     }).observe(document.documentElement, {
       subtree: true, childList: true, characterData: true,
       attributes: true,
-      attributeFilter: ["aria-label", "aria-selected", "aria-pressed", "data-state", "data-active",
-        "class", "style", "data-hidden", "data-theme", "data-t3-quota-pad", "data-model-picker-provider"]
+      attributeFilter: ["aria-label", "aria-selected", "aria-pressed", "aria-hidden", "inert", "data-state", "data-active",
+        "class", "style", "data-hidden", "data-theme", "data-t3-quota-pad", "data-model-picker-provider", "data-app-modal", "data-settings-page-scroll"]
     });
     document.addEventListener("pointerdown", e => {
       if (!quick.hidden && !quick.contains(e.target) && !trigger.contains(e.target)) setQuick(false);
