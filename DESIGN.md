@@ -4,7 +4,7 @@
 T3 Code でサブエージェントを使う際、既存モデル任せにせず **人間が「モデルの可否・役割・特性・残量ガード」を設計できる** ようにし、普段のチャットでは **モデル名を指定しなくても用途と残量に合った最適なモデルで安全にサブエージェントを動かせる** 拡張プラグイン。
 
 - **Python 不使用・超軽量構成**: Go 単一バイナリ（常駐 ~5–10MB、標準ライブラリのみ）＋ Vanilla JS（ビルド不要、React `#root` 非干渉）。
-- **既存プラグイン共存**: [t3code-quota-plugin](file:///home/parumezatizu/project/t3code-plugins/t3code-quota-plugin) の `index.html` 注入やコンポーザー配置と衝突せず、残量スナップショット (`~/.t3/quota-plugin/snapshot.json`) を読み取り連携する。
+- **既存プラグイン共存**: [t3code-quota-plugin](https://github.com/Parumezatizu/t3code-quota-plugin) の `index.html` 注入やコンポーザー配置と衝突せず、残量スナップショット (`~/.t3/quota-plugin/snapshot.json`) を読み取り連携する。
 
 ---
 
@@ -49,7 +49,7 @@ T3 Code でサブエージェントを使う際、既存モデル任せにせず
 ### 機能 C：残量ガード＆「切り上げ定型文」3 段防衛（任意設定）
 > **主目的：サブエージェントが利用枠切れで途中死にし、散らかった作業のまとめをメインエージェントがやり直す羽目になるのを防ぐ。**
 
-[t3code-quota-plugin](file:///home/parumezatizu/project/t3code-plugins/t3code-quota-plugin) の `snapshot.json`（`five_hour` / `weekly` / `monthly` ウィンドウ別残量）を活用し、任意 ON/OFF・しきい値変更可能（既定：`5h < 10%` または `1w < 2%`）で 3 段階の防衛を行う：
+[t3code-quota-plugin](https://github.com/Parumezatizu/t3code-quota-plugin) の `snapshot.json`（`five_hour` / `weekly` / `monthly` ウィンドウ別残量）を活用し、任意 ON/OFF・しきい値変更可能（既定：`5h < 10%` または `1w < 2%`）で 3 段階の防衛を行う：
 
 1. **防衛 1（起動前ハードブロック）**：
    - `5h < 10%` または `1w < 2%` を切っているプロバイダ／プールは、**新規サブエージェントの候補から完全除外**し、余裕のある別プール・無料枠へ自動退避。
