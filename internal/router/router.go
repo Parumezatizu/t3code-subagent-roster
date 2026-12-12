@@ -46,6 +46,8 @@ type TierRep struct {
 	QuotaWeeklyPct   *float64 `json:"quotaWeeklyPct"`
 }
 type ResolveResult struct {
+	PluginEnabled       bool             `json:"pluginEnabled"`
+	Bypass              bool             `json:"bypass,omitempty"`
 	Complexity          string           `json:"complexity"`
 	Tier                string           `json:"tier"`
 	BestFor             string           `json:"bestFor"`
@@ -153,7 +155,9 @@ func Resolve(cfg *config.Config, snap *catalog.Snapshot, req ResolveRequest) Res
 		isolation = "worktree"
 	}
 
-	base := ResolveResult{Complexity: Complexity(req.Complexity),
+	base := ResolveResult{
+		PluginEnabled:  cfg.Enabled,
+		Complexity:     Complexity(req.Complexity),
 		GlobalMode:     string(cfg.GlobalMode),
 		RoleID:         role.ID,
 		RoleName:       role.Name,
@@ -163,6 +167,13 @@ func Resolve(cfg *config.Config, snap *catalog.Snapshot, req ResolveRequest) Res
 		MaxConcurrent:  cfg.MaxConcurrent,
 		AllowRecursive: cfg.AllowRecursive,
 		Guidance:       role.Guidance,
+	}
+
+	if !cfg.Enabled {
+		base.Bypass = true
+		base.Allowed = true
+		base.Reason = "t3code-subagent-roster プラグインは無効化されているため、T3 Code 標準挙動で実行してください。"
+		return base
 	}
 
 	if cfg.GlobalMode == config.ModeOff {

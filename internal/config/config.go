@@ -133,6 +133,7 @@ type WindDownConfig struct {
 	MainWarningTemplate    string  `json:"mainWarningTemplate"`
 }
 type Config struct {
+	Enabled            bool                         `json:"enabled"`
 	WindDown           WindDownConfig               `json:"windDown"`
 	ModelCardOverrides map[string]ModelCardOverride `json:"modelCardOverrides"`
 	SchemaVersion      int                          `json:"schemaVersion"`
@@ -152,6 +153,7 @@ func ModelKey(providerInstanceID, model string) string {
 
 func DefaultConfig() *Config {
 	return &Config{
+		Enabled:            true,
 		SchemaVersion:      CurrentSchemaVersion,
 		ModelCardOverrides: map[string]ModelCardOverride{},
 		WindDown: WindDownConfig{FiveHourThresholdPct: 10, WeeklyThresholdPct: 2, SubagentMode: "auto", MainWarnEnabled: true,

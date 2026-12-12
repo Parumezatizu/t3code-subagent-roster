@@ -112,15 +112,17 @@ func (s *Server) BuildPublicState(parentProvider, parentModel string) PublicStat
 	}
 
 	hidden := make([]HiddenModelEntry, 0)
-	for _, p := range snap.Providers {
-		for _, m := range p.Models {
-			rule := cfg.EffectiveModelRule(m.ProviderInstanceID, m.Slug)
-			if !rule.Visible {
-				hidden = append(hidden, HiddenModelEntry{
-					ProviderInstanceID: m.ProviderInstanceID,
-					Slug:               m.Slug,
-					Name:               m.Name,
-				})
+	if cfg.Enabled {
+		for _, p := range snap.Providers {
+			for _, m := range p.Models {
+				rule := cfg.EffectiveModelRule(m.ProviderInstanceID, m.Slug)
+				if !rule.Visible {
+					hidden = append(hidden, HiddenModelEntry{
+						ProviderInstanceID: m.ProviderInstanceID,
+						Slug:               m.Slug,
+						Name:               m.Name,
+					})
+				}
 			}
 		}
 	}
@@ -294,6 +296,7 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 }
 
 type quickPatchRequest struct {
+	Enabled        *bool                 `json:"enabled,omitempty"`
 	GlobalMode     *config.GlobalMode    `json:"globalMode,omitempty"`
 	RoleID         string                `json:"roleId,omitempty"`
 	RoleEnabled    *bool                 `json:"roleEnabled,omitempty"`
@@ -314,6 +317,9 @@ func (s *Server) handleQuick(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_, err := s.store.Update(func(c *config.Config) error {
+		if req.Enabled != nil {
+			c.Enabled = *req.Enabled
+		}
 		if req.GlobalMode != nil {
 			c.GlobalMode = *req.GlobalMode
 		}

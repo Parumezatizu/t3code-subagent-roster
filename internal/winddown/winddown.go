@@ -42,6 +42,9 @@ func pct(v *float64) string {
 }
 func Evaluate(c *config.Config, s *catalog.Snapshot, acked map[string]bool) State {
 	w := c.WindDown
+	if !c.Enabled {
+		return State{Enabled: false, SubagentMode: w.SubagentMode, TriggeredPools: []TriggeredPool{}, AckedKeys: acked}
+	}
 	out := State{Enabled: w.Enabled, SubagentMode: w.SubagentMode, TriggeredPools: []TriggeredPool{}, AckedKeys: acked}
 	for k, p := range s.QuotaPools {
 		if !Triggered(w, p.FiveHourPct, p.WeeklyPct) {

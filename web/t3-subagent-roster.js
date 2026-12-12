@@ -902,7 +902,8 @@
   const pct = n => Number.isFinite(n) ? Math.round(n * 10) / 10 + "%" : "—";
   const windows = p => "5h " + pct(p.fiveHourPct) + " · 1w " + pct(p.weeklyPct)
     + (p.monthlyPct != null ? " · 1m " + pct(p.monthlyPct) : "");
-  const alerts = () => state?.windDown?.enabled ? state.windDown.triggeredPools || [] : [];
+  const alerts = () => (state?.config?.enabled !== false && state?.windDown?.enabled) ? state.windDown.triggeredPools || [] : [];
+  const pluginEnabled = () => state?.config?.enabled !== false;
 
   function tierBadge(t) {
     const s = span("t3sr-tier", t || "—");
@@ -1008,9 +1009,13 @@
   }
 
   function renderQuick() {
+    const enabled = pluginEnabled();
     const head = box("t3sr-qhead",
       span("t3sr-qtitle", "サブエージェント"),
-      iconBtn("閉じる", ICON_CLOSE, () => setQuick(false))
+      box("t3sr-row",
+        state ? sw("", enabled, v => save("quick", { enabled: v }), !online, true) : null,
+        iconBtn("閉じる", ICON_CLOSE, () => setQuick(false))
+      )
     );
     if (!state) {
       quick.replaceChildren(head, box("t3sr-qlist",
@@ -1018,6 +1023,10 @@
       return;
     }
     const scroll = box("t3sr-quick-scroll");
+    if (!enabled) {
+      scroll.append(box("t3sr-qlist", box("t3sr-qrole",
+        span("t3sr-muted", "プラグインは無効です。モデル非表示・自動ルーティング・残量ガードは停止しています。"))));
+    }
     for (const a of alerts()) {
       scroll.append(box("t3sr-warn", (a.label || a.pool) + "  " + windows(a)));
     }
@@ -1026,7 +1035,8 @@
     }
 
     const controls = box("");
-    controls.inert = !online;
+    controls.inert = !online || !enabled;
+    if (!enabled) controls.style.opacity = "0.45";
     const patch = data => save("quick", data);
 
     const seg = box("t3sr-seg", ...["Auto", "Eco", "Swarm", "Off"].map(name => {
@@ -1081,38 +1091,63 @@
     return d;
   }
 
-  function canLeave() {
-    return !saving && (!dirty || confirm("未保存の変更を破棄しますか？"));
+  let resetArmed = false;
+
+  function closeSettings() {
+    dirty = false;
+    resetArmed = false;
+    if (dialog.open) {
+      try { dialog.close(); } catch {}
+    }
+    if (dialog.hasAttribute("open")) dialog.removeAttribute("open");
+    schedule();
   }
 
   function openSettings() {
     setQuick(false);
     tab = 0;
     dirty = false;
+    resetArmed = false;
     renderSettings();
-    dialog.showModal();
+    if (!dialog.open) {
+      try { dialog.showModal(); } catch { dialog.setAttribute("open", ""); }
+    }
     schedule();
   }
-  dialog.oncancel = e => { if (!canLeave()) e.preventDefault(); };
-  dialog.onclose = () => { dirty = false; schedule(); };
+  dialog.addEventListener("cancel", e => {
+    e.preventDefault();
+    closeSettings();
+  });
+  dialog.addEventListener("pointerdown", e => {
+    if (e.target !== dialog) return;
+    const r = dialog.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) {
+      closeSettings();
+    }
+  });
+  dialog.onclose = () => { dirty = false; resetArmed = false; schedule(); };
 
   function renderSettings(keep = false) {
     const scroll = keep ? body.scrollTop : 0;
     dialog.dataset.online = String(online);
     originalConfig = state && JSON.stringify(state.config);
     draft = originalConfig && JSON.parse(originalConfig);
+    const enabled = pluginEnabled();
 
     const status = el("output", { className: "t3sr-status", hidden: true });
     const header = box("t3sr-dhead",
       box("t3sr-dhead-top",
-        span("t3sr-dtitle", "サブエージェント設定"),
+        box("t3sr-row",
+          span("t3sr-dtitle", "サブエージェント設定"),
+          draft ? sw(enabled ? "有効" : "無効", enabled, v => save("quick", { enabled: v }), !online, true) : null
+        ),
         status,
-        iconBtn("閉じる", ICON_CLOSE, () => { if (canLeave()) dialog.close(); })
+        iconBtn("閉じる", ICON_CLOSE, closeSettings)
       ),
       box("t3sr-tabs", ...tabs.map((name, i) => el("button", {
         type: "button",
         className: "t3sr-tab" + (tab === i ? " is-active" : ""),
-        onclick: () => { if (i !== tab && canLeave()) { tab = i; dirty = false; renderSettings(); } }
+        onclick: () => { if (i !== tab) { tab = i; dirty = false; resetArmed = false; renderSettings(); } }
       }, name)))
     );
 
@@ -1122,9 +1157,18 @@
       body.append(box("t3sr-row", span("t3sr-muted", "設定を取得できません。"), btn("再試行", refresh)));
       return;
     }
+    if (!enabled) {
+      body.append(box("t3sr-warn", "現在プラグインは無効です。モデル非表示・自動ルーティング・残量ガードは停止しています（右上のスイッチで再開できます）。"));
+    }
     if (!online) body.append(box("t3sr-warn", "API に接続できないため読み取り専用です。"));
 
-    body.oninput = () => { if (tab === 1 || tab === 2) dirty = true; };
+    body.oninput = () => {
+      if (tab === 1 || tab === 2) {
+        dirty = true;
+        status.hidden = false;
+        status.textContent = "未保存の変更があります";
+      }
+    };
     [modelTab, roleTab, guardTab, previewTab][tab]();
     if (!online) {
       for (const input of body.querySelectorAll("button,input:not([type=search]),textarea,select")) {
@@ -1437,6 +1481,16 @@
       v => { complexity = v; resolve(); });
     levelSel.querySelector("select").dataset.offline = "ok";
 
+    const resetBtn = btn("全設定を初期値に戻す", () => {
+      if (!resetArmed) {
+        resetArmed = true;
+        resetBtn.textContent = "もう一度押すと初期化";
+        return;
+      }
+      resetArmed = false;
+      save("reset", {}, "POST");
+    }, "ghost");
+
     body.append(
       box("t3sr-toolbar",
         selectField("親モデル（クロスファミリー確認用）", "", [["", "未指定"], ...choices()], v => { parent = v; resolve(); }),
@@ -1444,9 +1498,7 @@
       ),
       output,
       box("t3sr-footer-bar",
-        btn("全設定を初期値に戻す", () => {
-          if (confirm("全設定を初期値に戻しますか？")) save("reset", {}, "POST");
-        }, "ghost"),
+        resetBtn,
         span("t3sr-muted", "MCP: t3-subagent-roster")
       )
     );
@@ -1454,6 +1506,12 @@
   }
 
   function filterPicker() {
+    if (!pluginEnabled()) {
+      for (const elHidden of document.querySelectorAll('[data-t3sr-hidden="1"]')) {
+        delete elHidden.dataset.t3srHidden;
+      }
+      return;
+    }
     const selected = '[aria-pressed="true"],[aria-selected="true"],[data-state="active"],[data-active="true"]';
     const normalize = text => text?.trim().toLowerCase().replace(/\s+/g, " ");
     for (const picker of document.querySelectorAll("[data-model-picker-content]")) {
@@ -1664,10 +1722,11 @@
       return;
     }
 
+    const enabled = pluginEnabled();
     const mode = state?.config?.globalMode || "off";
-    trigger.classList.toggle("is-off", mode === "off");
-    trigger.classList.toggle("is-alert", !!alerts().length);
-    trigger.title = "サブエージェント設定（" + mode + "）";
+    trigger.classList.toggle("is-off", !enabled || mode === "off");
+    trigger.classList.toggle("is-alert", enabled && !!alerts().length);
+    trigger.title = enabled ? "サブエージェント設定（" + mode + "）" : "サブエージェント設定（無効）";
     trigger.setAttribute("aria-label", trigger.title);
     Object.assign(trigger.style, { left: px(left), top: px(top) });
 
@@ -1703,8 +1762,11 @@
       if (!quick.hidden && !quick.contains(e.target) && !trigger.contains(e.target)) setQuick(false);
     }, true);
     document.addEventListener("keydown", e => {
-      if (e.key === "Escape" && !quick.hidden) { setQuick(false); trigger.focus(); }
-    });
+      if (e.key === "Escape") {
+        if (dialog.open) { e.preventDefault(); closeSettings(); }
+        else if (!quick.hidden) { setQuick(false); trigger.focus(); }
+      }
+    }, true);
     for (const target of [window, window.visualViewport].filter(Boolean)) {
       target.addEventListener("resize", schedule, { passive: true });
       target.addEventListener("scroll", schedule, { capture: true, passive: true });

@@ -221,13 +221,15 @@ func executeTool(t3Home, configPath, name string, args map[string]any) (any, err
 		wd := winddown.Evaluate(cfg, snap, a.Keys())
 		if name == "roster_check_winddown" {
 			return struct {
+				PluginEnabled bool `json:"pluginEnabled"`
 				winddown.State
 				QuotaPools map[string]catalog.QuotaPoolInfo `json:"quotaPools"`
-			}{wd, snap.QuotaPools}, nil
+			}{cfg.Enabled, wd, snap.QuotaPools}, nil
 		}
 		pp := strArg(args, "parent_provider")
 		pm := strArg(args, "parent_model")
 		return map[string]any{
+			"pluginEnabled":  cfg.Enabled,
 			"globalMode":     cfg.GlobalMode,
 			"maxConcurrent":  cfg.MaxConcurrent,
 			"allowRecursive": cfg.AllowRecursive,
