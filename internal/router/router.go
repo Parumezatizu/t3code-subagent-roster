@@ -217,7 +217,7 @@ func Resolve(cfg *config.Config, snap *catalog.Snapshot, req ResolveRequest) Res
 		quotaFallback = true
 	}
 
-	desired := map[string]string{"light": "B", "standard": "A", "heavy": "S"}[base.Complexity]
+	desired := desiredTier(cfg, role, base.Complexity)
 	scored := make([]CandidateScore, 0, len(filtered))
 	modelLookup := make(map[string]catalog.ModelInfo, len(filtered))
 	for _, m := range filtered {
@@ -322,6 +322,23 @@ func Resolve(cfg *config.Config, snap *catalog.Snapshot, req ResolveRequest) Res
 	}
 	base.Reason = strings.Join(reasonParts, " / ")
 	return base
+}
+
+func desiredTier(cfg *config.Config, role *config.RoleDef, complexity string) string {
+	switch complexity {
+	case "light":
+		return "B"
+	case "heavy":
+		return "S"
+	default:
+		if cfg.GlobalMode == config.ModeEco || role.AutoPolicy == config.PolicyFast {
+			return "B"
+		}
+		if role.AutoPolicy == config.PolicyReasoning {
+			return "S"
+		}
+		return "A"
+	}
 }
 
 func scoreModel(cfg *config.Config, role *config.RoleDef, m catalog.ModelInfo, parentProvider, parentFamily string) (float64, string) {

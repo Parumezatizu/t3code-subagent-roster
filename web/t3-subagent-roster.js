@@ -3,97 +3,888 @@
   if (window.__T3_ROSTER_MOUNTED__) return;
   window.__T3_ROSTER_MOUNTED__ = true;
 
+  const SVG_NS = "http://www.w3.org/2000/svg";
   const el = (tag, props = {}, ...children) => {
     const node = Object.assign(document.createElement(tag), props);
-    node.append(...children.filter(x => x != null));
+    node.append(...children.filter(x => x != null && x !== false));
     return node;
   };
   const box = (className, ...items) => el("div", { className }, ...items);
-  const row = (...items) => box("row", ...items);
-  const title = text => el("strong", {}, text);
-  const button = (text, onclick, active = false) => el("button", {
-    type: "button", onclick, className: active ? "active" : ""
+  const span = (className, ...items) => el("span", { className }, ...items);
+  const row = (...items) => box("t3sr-row", ...items);
+  const iconBtn = (ariaLabel, svgMarkup, onclick, cls = "t3sr-icon-btn") => {
+    const b = el("button", { type: "button", className: cls, onclick, title: ariaLabel });
+    b.setAttribute("aria-label", ariaLabel);
+    b.innerHTML = svgMarkup;
+    return b;
+  };
+  const ICON_CLOSE = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
+  const ICON_ARROW = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8h9M8.5 4l4 4-4 4"/></svg>';
+  const ICON_ROSTER = '<svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="4.2" r="2.3"/><path d="M10 6.8v3.1M4.6 13.1v-1.7a1.5 1.5 0 0 1 1.5-1.5h7.8a1.5 1.5 0 0 1 1.5 1.5v1.7"/><circle cx="4.6" cy="15.8" r="2.1"/><circle cx="15.4" cy="15.8" r="2.1"/></svg>';
+  const ICON_SETTINGS = '<svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="4.2" r="2.3"/><path d="M10 6.8v3.1M4.6 13.1v-1.7a1.5 1.5 0 0 1 1.5-1.5h7.8a1.5 1.5 0 0 1 1.5 1.5v1.7"/><circle cx="4.6" cy="15.8" r="2.1"/><circle cx="15.4" cy="15.8" r="2.1"/></svg>';
+
+  const btn = (text, onclick, variant = "") => el("button", {
+    type: "button",
+    className: variant ? "t3sr-btn t3sr-btn-" + variant : "t3sr-btn",
+    onclick
   }, text);
-  const label = (text, input) => el("label", {}, text, input);
-  function check(text, value, change, disabled = false) {
-    return el("label", { className: "check" }, el("input", {
-      type: "checkbox", checked: !!value, disabled, onchange: e => change(e.target.checked)
-    }), text);
+
+  function sw(text, value, change, disabled = false, compact = false) {
+    const input = el("input", {
+      type: "checkbox",
+      className: compact ? "t3sr-sw t3sr-sw-sm" : "t3sr-sw",
+      checked: !!value,
+      disabled,
+      onchange: e => change(e.target.checked)
+    });
+    return el("label", { className: disabled ? "t3sr-toggle is-disabled" : "t3sr-toggle" },
+      input, text ? span("t3sr-toggle-lbl", text) : null);
   }
-  function select(text, value, options, change) {
-    const input = el("select", { onchange: e => change(e.target.value) });
+
+  function chipToggle(text, value, change, disabled = false) {
+    const b = el("button", {
+      type: "button",
+      className: "t3sr-chip" + (value ? " is-on" : ""),
+      disabled,
+      onclick: () => change(!value)
+    }, text);
+    b.setAttribute("aria-pressed", String(!!value));
+    return b;
+  }
+
+  function selectField(text, value, options, change, compact = false) {
+    const input = el("select", {
+      className: compact ? "t3sr-select t3sr-select-sm" : "t3sr-select",
+      onchange: e => change(e.target.value)
+    });
     for (const option of options) {
-      const [key, name] = Array.isArray(option) ? option : [option, option];
-      input.add(new Option(name, key));
+      const [k, name] = Array.isArray(option) ? option : [option, option];
+      input.add(new Option(name, k));
     }
-    if (value && !Array.from(input.options).some(o => o.value === value))
+    if (value && !Array.from(input.options).some(o => o.value === value)) {
       input.add(new Option(value + "（候補外）", value));
+    }
     input.value = value ?? "";
-    return label(text, input);
+    if (!text) return input;
+    return el("label", { className: "t3sr-field" }, span("t3sr-field-lbl", text), input);
   }
-  function field(obj, key, text, type = "text") {
-    const input = el(type === "area" ? "textarea" : "input", { value: obj[key] ?? "" });
-    if (type === "number") Object.assign(input, { type, min: key === "maxConcurrent" ? 1 : 0,
-      max: "100", step: key === "maxConcurrent" ? "1" : "any", required: true });
+
+  function field(obj, key, text, type = "text", placeholder = "") {
+    const input = el(type === "area" ? "textarea" : "input", {
+      className: type === "area" ? "t3sr-textarea" : "t3sr-input",
+      value: obj[key] ?? "",
+      placeholder
+    });
+    if (type === "number") {
+      Object.assign(input, {
+        type: "number",
+        min: key === "maxConcurrent" ? "1" : "0",
+        max: "100",
+        step: key === "maxConcurrent" ? "1" : "any",
+        required: true
+      });
+    }
     input.oninput = () => { obj[key] = type === "number" ? input.valueAsNumber : input.value; };
-    return label(text, input);
+    return el("label", { className: "t3sr-field" }, span("t3sr-field-lbl", text), input);
   }
-  const toggle = (obj, key, text) => check(text, obj[key], value => obj[key] = value);
-  const choice = (obj, key, text, options) => select(text, obj[key], options, v => obj[key] = v);
+
+  const toggle = (obj, key, text) => sw(text, obj[key], v => { obj[key] = v; });
+  const choice = (obj, key, text, options) => selectField(text, obj[key], options, v => { obj[key] = v; });
+
   const root = box("");
   root.id = "t3sr";
   const style = el("style", { textContent: `
-    [data-chat-provider-model-picker="true"][data-t3-roster-pad="1"] { margin-inline-start:32px!important }
-    [data-chat-provider-model-picker="true"][data-t3-roster-pad="1"][data-t3-quota-pad="1"] { margin-inline-start:64px!important }
-    [data-t3sr-hidden="1"], #t3sr [hidden] { display:none!important }
-    #t3sr { --paper:#fff; --ink:#202124; --soft:#80808014; --line:#80808035; color-scheme:light;
-      color:var(--ink); font:12px/1.55 -apple-system,BlinkMacSystemFont,Inter,"Noto Sans JP",sans-serif }
-    #t3sr.dark { --paper:#18181b; --ink:#f1f1f3; --soft:#ffffff12; color-scheme:dark }
-    #t3sr * { box-sizing:border-box; min-width:0; overflow-wrap:anywhere }
-    #t3sr > * { position:fixed; z-index:45 }
-    #t3sr .card { background:var(--paper); color:var(--ink); border:1px solid var(--line); border-radius:15px;
-      padding:14px; box-shadow:0 10px 36px #0002; overflow:auto; overscroll-behavior:contain }
-    #t3sr .quick { z-index:2147483001 }
-    #t3sr dialog.card { margin:0; inset:auto; max-width:none; max-height:none; padding:0; flex-direction:column }
-    #t3sr dialog[open] { display:flex }
-    #t3sr dialog::backdrop { background:#09090b66 }
-    #t3sr header, #t3sr .body { padding:16px }
-    #t3sr .body { overflow:auto; border-top:1px solid var(--line) }
-    #t3sr .row { display:flex; gap:7px; flex-wrap:wrap; align-items:center; margin:6px 0 }
-    #t3sr strong { flex:1; font-size:13px }
-    #t3sr .row > label:not(.check) { flex:1 1 150px }
-    #t3sr label { display:block; margin:4px 0 }
-    #t3sr .check { display:inline-flex; gap:5px; align-items:center; cursor:pointer }
-    #t3sr input[type=checkbox] { accent-color:#0d9488; width:15px; height:15px; margin:0 }
-    #t3sr button,#t3sr select,#t3sr input:not([type=checkbox]),#t3sr textarea {
-      color:inherit; font:inherit; background:var(--soft); padding:6px 10px; border:1px solid transparent;
-      border-radius:9px; width:100%; display:block; margin-top:3px }
-    #t3sr textarea { resize:vertical; min-height:84px }
-    #t3sr option { background:var(--paper); color:var(--ink) }
-    #t3sr button { width:auto; cursor:pointer; border-radius:99px; margin:0; touch-action:manipulation }
-    #t3sr button:hover { border-color:var(--line); background:#80808029 }
-    #t3sr button.active { background:var(--ink); color:var(--paper) }
-    #t3sr :disabled { opacity:.48; cursor:default }
-    #t3sr .pill { background:var(--paper); border-color:var(--line); box-shadow:0 2px 8px #0001 }
-    #t3sr .trigger { width:28px; height:28px; padding:0; background:transparent; display:grid; place-items:center }
-    #t3sr .trigger::after { content:""; position:absolute; right:1px; bottom:2px; width:6px; height:6px;
-      background:var(--dot); border-radius:50%; box-shadow:0 0 0 1px var(--paper) }
-    #t3sr .alert { box-shadow:0 0 0 1.5px #f59e0b }
-    #t3sr .warn { background:#f59e0b1a; padding:8px; border-radius:9px; white-space:pre-wrap }
-    #t3sr .tier { background:#14b8a622; padding:1px 6px; border-radius:5px; font-weight:600 }
-    #t3sr .section,#t3sr details { margin:9px 0; padding:10px 0 0; border-top:1px solid var(--line) }
-    #t3sr summary { cursor:pointer; font-weight:600; padding:4px 0 }
-    #t3sr .model { padding:9px 12px; border:1px solid var(--line); border-radius:10px; margin:8px 0 }
-    #t3sr .notice { z-index:2147483002; max-width:90vw; bottom:18px; left:50%; transform:translateX(-50%) }
+    [data-chat-provider-model-picker="true"][data-t3-roster-pad="1"] { margin-inline-start: 32px !important; }
+    [data-chat-provider-model-picker="true"][data-t3-roster-pad="1"][data-t3-quota-pad="1"] { margin-inline-start: 64px !important; }
+    [data-t3sr-hidden="1"], #t3sr [hidden] { display: none !important; }
+
+    #t3sr {
+      --bg: var(--popover, #ffffff);
+      --surface: var(--card, #f8f8f9);
+      --ctrl: rgba(0, 0, 0, 0.035);
+      --ctrl-hover: rgba(0, 0, 0, 0.065);
+      --hover: var(--accent, rgba(0, 0, 0, 0.045));
+      --seg-bg: rgba(0, 0, 0, 0.045);
+      --seg-active: #ffffff;
+      --seg-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+      --fg1: var(--popover-foreground, #111113);
+      --fg2: var(--muted-foreground, #52525b);
+      --fg3: #71717a;
+      --line: var(--border, rgba(0, 0, 0, 0.09));
+      --line-strong: rgba(0, 0, 0, 0.16);
+      --sw-off: rgba(0, 0, 0, 0.16);
+      --sw-on: #18181b;
+      --sw-knob: #ffffff;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.12), 0 1px 4px rgba(0, 0, 0, 0.06);
+      --warn: #d97706;
+      --warn-bg: rgba(217, 119, 6, 0.09);
+      --warn-line: rgba(217, 119, 6, 0.28);
+      color-scheme: light;
+      color: var(--fg1);
+      font-family: "BIZ UDPGothic", "Noto Sans JP", "Hiragino Sans", -apple-system, BlinkMacSystemFont, "Inter", sans-serif;
+      font-size: 12px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    #t3sr.dark {
+      --bg: var(--popover, #161618);
+      --surface: var(--card, #1c1c1f);
+      --ctrl: rgba(255, 255, 255, 0.045);
+      --ctrl-hover: rgba(255, 255, 255, 0.085);
+      --hover: var(--accent, rgba(255, 255, 255, 0.065));
+      --seg-bg: rgba(255, 255, 255, 0.055);
+      --seg-active: #2a2a2f;
+      --seg-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+      --fg1: var(--popover-foreground, #f2f2f4);
+      --fg2: #a1a1aa;
+      --fg3: #8c8c96;
+      --line: var(--border, rgba(255, 255, 255, 0.095));
+      --line-strong: rgba(255, 255, 255, 0.17);
+      --sw-off: rgba(255, 255, 255, 0.16);
+      --sw-on: #f4f4f5;
+      --sw-knob: #141416;
+      --shadow: 0 14px 38px rgba(0, 0, 0, 0.56), 0 0 0 1px rgba(255, 255, 255, 0.04);
+      --warn: #f59e0b;
+      --warn-bg: rgba(245, 158, 11, 0.10);
+      --warn-line: rgba(245, 158, 11, 0.30);
+      color-scheme: dark;
+    }
+    #t3sr * { box-sizing: border-box; min-width: 0; }
+    #t3sr > * { position: fixed; z-index: 45; }
+
+    /* Composer trigger: matches t3code-quota-plugin 28x28 ghost button */
+    #t3sr .t3sr-trigger {
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      margin: 0;
+      border: none;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--fg1);
+      opacity: 0.72;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      transition: background-color 0.14s ease, opacity 0.14s ease;
+    }
+    #t3sr .t3sr-trigger:hover,
+    #t3sr .t3sr-trigger[aria-expanded="true"] {
+      background: var(--ctrl-hover);
+      opacity: 1;
+    }
+    #t3sr .t3sr-trigger.is-off {
+      opacity: 0.34;
+    }
+    #t3sr .t3sr-trigger.is-off:hover {
+      opacity: 0.65;
+    }
+    #t3sr .t3sr-trigger.is-alert::after {
+      content: "";
+      position: absolute;
+      right: 4px;
+      top: 4px;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--warn);
+      box-shadow: 0 0 0 1.5px var(--bg);
+    }
+
+    /* Settings page subtle entry button */
+    #t3sr .t3sr-settings-entry {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 7px;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      color: var(--fg1);
+      font: inherit;
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+    #t3sr .t3sr-settings-entry:hover {
+      background: var(--hover);
+      border-color: var(--line-strong);
+    }
+
+    /* Popover & Dialog surfaces */
+    #t3sr .t3sr-panel {
+      background: var(--bg);
+      color: var(--fg1);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    #t3sr .t3sr-quick {
+      z-index: 2147483001;
+      max-height: calc(100dvh - 28px);
+    }
+    #t3sr .t3sr-quick-scroll {
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+    #t3sr .t3sr-banner {
+      z-index: 2147483000;
+      padding: 10px 12px;
+      gap: 8px;
+    }
+    #t3sr .t3sr-notice {
+      z-index: 2147483002;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 11.5px;
+      max-width: min(420px, 90vw);
+    }
+
+    /* Quick popover header */
+    #t3sr .t3sr-qhead {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 10px 7px 12px;
+    }
+    #t3sr .t3sr-qtitle {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--fg1);
+      letter-spacing: -0.01em;
+    }
+    #t3sr .t3sr-icon-btn {
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--fg2);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex: none;
+      transition: background-color 0.12s ease, color 0.12s ease;
+    }
+    #t3sr .t3sr-icon-btn:hover {
+      background: var(--hover);
+      color: var(--fg1);
+    }
+
+    /* Segmented control for global mode */
+    #t3sr .t3sr-seg-wrap {
+      padding: 0 12px 10px;
+    }
+    #t3sr .t3sr-seg {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 2px;
+      padding: 2px;
+      border-radius: 7px;
+      background: var(--seg-bg);
+      border: 1px solid var(--line);
+    }
+    #t3sr .t3sr-seg button {
+      height: 24px;
+      border: none;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--fg2);
+      font: inherit;
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 0.12s ease, color 0.12s ease;
+    }
+    #t3sr .t3sr-seg button:hover {
+      color: var(--fg1);
+    }
+    #t3sr .t3sr-seg button.is-active {
+      background: var(--seg-active);
+      color: var(--fg1);
+      box-shadow: var(--seg-shadow);
+    }
+
+    /* Quick role list */
+    #t3sr .t3sr-qlist {
+      border-top: 1px solid var(--line);
+      padding: 2px 12px 6px;
+    }
+    #t3sr .t3sr-qrole {
+      padding: 8px 0;
+    }
+    #t3sr .t3sr-qrole + .t3sr-qrole {
+      border-top: 1px solid var(--line);
+    }
+    #t3sr .t3sr-qrole.is-dim .t3sr-qrole-meta {
+      opacity: 0.45;
+    }
+    #t3sr .t3sr-qrole-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    #t3sr .t3sr-qrole-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+      max-width: 65%;
+      color: var(--fg2);
+      font-size: 11.5px;
+    }
+    #t3sr .t3sr-mname {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--fg1);
+      font-weight: 450;
+    }
+    #t3sr .t3sr-pct {
+      font-variant-numeric: tabular-nums;
+      color: var(--fg3);
+      font-size: 11px;
+      flex: none;
+    }
+    #t3sr .t3sr-qrole-ctl {
+      margin-top: 6px;
+      padding-left: 34px;
+    }
+
+    /* Quick footer native menu action */
+    #t3sr .t3sr-qfoot {
+      border-top: 1px solid var(--line);
+      padding: 4px;
+    }
+    #t3sr .t3sr-menu-item {
+      width: 100%;
+      height: 30px;
+      padding: 0 8px;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--fg2);
+      font: inherit;
+      font-size: 11.5px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: background-color 0.12s ease, color 0.12s ease;
+    }
+    #t3sr .t3sr-menu-item:hover {
+      background: var(--hover);
+      color: var(--fg1);
+    }
+
+    /* Minimal monochrome Tier badge (zero tint slop) */
+    #t3sr .t3sr-tier {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+      border: 1px solid var(--line-strong);
+      color: var(--fg2);
+      font-size: 10px;
+      font-weight: 600;
+      line-height: 1;
+      flex: none;
+    }
+    #t3sr .t3sr-tier[data-tier="S"] {
+      color: var(--fg1);
+      border-color: var(--fg2);
+    }
+
+    /* Minimal monochrome switch */
+    #t3sr .t3sr-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+      user-select: none;
+      margin: 0;
+    }
+    #t3sr .t3sr-toggle.is-disabled {
+      opacity: 0.42;
+      cursor: default;
+    }
+    #t3sr .t3sr-toggle-lbl {
+      font-size: 12px;
+      color: var(--fg1);
+      white-space: nowrap;
+    }
+    #t3sr .t3sr-sw {
+      appearance: none;
+      -webkit-appearance: none;
+      position: relative;
+      width: 28px;
+      height: 16px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      background: var(--sw-off);
+      margin: 0;
+      padding: 0;
+      flex: none;
+      cursor: pointer;
+      transition: background-color 0.14s ease;
+    }
+    #t3sr .t3sr-sw::after {
+      content: "";
+      position: absolute;
+      top: 1px;
+      left: 1px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--sw-knob);
+      transition: transform 0.14s ease;
+    }
+    #t3sr .t3sr-sw:checked {
+      background: var(--sw-on);
+    }
+    #t3sr .t3sr-sw:checked::after {
+      transform: translateX(12px);
+    }
+    #t3sr .t3sr-sw-sm {
+      width: 24px;
+      height: 14px;
+    }
+    #t3sr .t3sr-sw-sm::after {
+      width: 10px;
+      height: 10px;
+    }
+    #t3sr .t3sr-sw-sm:checked::after {
+      transform: translateX(10px);
+    }
+    #t3sr .t3sr-sw:disabled { cursor: default; }
+
+    /* Form controls */
+    #t3sr .t3sr-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1 1 150px;
+      margin: 0;
+    }
+    #t3sr .t3sr-field-lbl {
+      font-size: 11px;
+      color: var(--fg2);
+      font-weight: 500;
+    }
+    #t3sr .t3sr-input,
+    #t3sr .t3sr-select,
+    #t3sr .t3sr-textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--ctrl);
+      color: var(--fg1);
+      font: inherit;
+      font-size: 12px;
+      padding: 5px 8px;
+      outline: none;
+      transition: border-color 0.12s ease, background-color 0.12s ease;
+    }
+    #t3sr .t3sr-select-sm {
+      height: 26px;
+      font-size: 11.5px;
+      padding: 0 24px 0 8px;
+      color: var(--fg2);
+    }
+    #t3sr .t3sr-select-sm:hover,
+    #t3sr .t3sr-select-sm:focus {
+      color: var(--fg1);
+    }
+    #t3sr .t3sr-input:hover,
+    #t3sr .t3sr-select:hover,
+    #t3sr .t3sr-textarea:hover {
+      border-color: var(--line-strong);
+    }
+    #t3sr .t3sr-input:focus,
+    #t3sr .t3sr-select:focus,
+    #t3sr .t3sr-textarea:focus {
+      border-color: var(--fg2);
+      background: var(--bg);
+    }
+    #t3sr .t3sr-textarea {
+      resize: vertical;
+      min-height: 76px;
+      line-height: 1.5;
+    }
+    #t3sr option {
+      background: var(--bg);
+      color: var(--fg1);
+    }
+    #t3sr .t3sr-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: 28px;
+      padding: 0 11px;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+      background: var(--ctrl);
+      color: var(--fg1);
+      font: inherit;
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+    #t3sr .t3sr-btn:hover {
+      background: var(--ctrl-hover);
+      border-color: var(--line-strong);
+    }
+    #t3sr .t3sr-btn-primary {
+      background: var(--fg1);
+      color: var(--bg);
+      border-color: transparent;
+    }
+    #t3sr .t3sr-btn-primary:hover {
+      opacity: 0.88;
+      background: var(--fg1);
+    }
+    #t3sr .t3sr-btn-ghost {
+      background: transparent;
+      border-color: transparent;
+      color: var(--fg2);
+    }
+    #t3sr .t3sr-btn-ghost:hover {
+      background: var(--hover);
+      color: var(--fg1);
+      border-color: transparent;
+    }
+    #t3sr .t3sr-btn:disabled,
+    #t3sr .t3sr-chip:disabled {
+      opacity: 0.42;
+      cursor: default;
+    }
+
+    /* Role chip toggles in Model details */
+    #t3sr .t3sr-chip {
+      height: 24px;
+      padding: 0 9px;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+      background: transparent;
+      color: var(--fg3);
+      font: inherit;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+    }
+    #t3sr .t3sr-chip.is-on {
+      background: var(--ctrl-hover);
+      border-color: var(--line-strong);
+      color: var(--fg1);
+    }
+    #t3sr .t3sr-chip:hover {
+      border-color: var(--fg2);
+      color: var(--fg1);
+    }
+
+    /* Warning box (exception-only amber) */
+    #t3sr .t3sr-warn {
+      margin: 0 12px 8px;
+      padding: 7px 9px;
+      border-radius: 7px;
+      border: 1px solid var(--warn-line);
+      background: var(--warn-bg);
+      color: var(--fg1);
+      font-size: 11.5px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+    }
+    #t3sr .t3sr-banner .t3sr-warn {
+      margin: 0;
+    }
+
+    /* Full Settings Dialog */
+    #t3sr dialog.t3sr-panel {
+      margin: 0;
+      inset: auto;
+      max-width: none;
+      max-height: none;
+      padding: 0;
+    }
+    #t3sr dialog[open] { display: flex; }
+    #t3sr dialog::backdrop { background: rgba(0, 0, 0, 0.48); }
+
+    #t3sr .t3sr-dhead {
+      padding: 14px 16px 0;
+      border-bottom: 1px solid var(--line);
+      flex: none;
+    }
+    #t3sr .t3sr-dhead-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    #t3sr .t3sr-dtitle {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    #t3sr .t3sr-tabs {
+      display: flex;
+      gap: 16px;
+      overflow-x: auto;
+    }
+    #t3sr .t3sr-tab {
+      position: relative;
+      padding: 6px 0 9px;
+      border: none;
+      background: transparent;
+      color: var(--fg2);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 0.12s ease;
+    }
+    #t3sr .t3sr-tab:hover { color: var(--fg1); }
+    #t3sr .t3sr-tab.is-active { color: var(--fg1); }
+    #t3sr .t3sr-tab.is-active::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 2px;
+      background: var(--fg1);
+      border-radius: 1px;
+    }
+    #t3sr .t3sr-dbody {
+      padding: 14px 16px 18px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      flex: 1;
+    }
+    #t3sr .t3sr-status {
+      font-size: 11.5px;
+      color: var(--warn);
+      margin-left: auto;
+    }
+
+    /* Settings layout utilities */
+    #t3sr .t3sr-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    #t3sr .t3sr-between {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    #t3sr .t3sr-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    #t3sr .t3sr-toolbar .t3sr-input {
+      flex: 1 1 200px;
+    }
+    #t3sr .t3sr-group {
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      margin-bottom: 10px;
+      overflow: hidden;
+      background: var(--surface);
+    }
+    #t3sr .t3sr-group > summary {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
+      cursor: pointer;
+      user-select: none;
+      font-weight: 600;
+      font-size: 12px;
+    }
+    #t3sr .t3sr-group > summary::-webkit-details-marker { display: none; }
+    #t3sr .t3sr-group > summary:hover { background: var(--hover); }
+    #t3sr .t3sr-group-body {
+      border-top: 1px solid var(--line);
+      background: var(--bg);
+    }
+    #t3sr .t3sr-count {
+      font-variant-numeric: tabular-nums;
+      color: var(--fg3);
+      font-weight: 400;
+      font-size: 11px;
+      margin-left: 6px;
+    }
+    #t3sr .t3sr-mrow {
+      padding: 8px 12px;
+    }
+    #t3sr .t3sr-mrow + .t3sr-mrow {
+      border-top: 1px solid var(--line);
+    }
+    #t3sr .t3sr-mrow-main {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    #t3sr .t3sr-mrow-info {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+      flex: 1 1 180px;
+    }
+    #t3sr .t3sr-mrow-ctl {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    #t3sr .t3sr-msub {
+      margin-top: 8px;
+      padding: 9px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    #t3sr .t3sr-sub-details {
+      margin-top: 6px;
+    }
+    #t3sr .t3sr-sub-details > summary {
+      cursor: pointer;
+      font-size: 11px;
+      color: var(--fg2);
+      user-select: none;
+      list-style: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    #t3sr .t3sr-sub-details > summary::-webkit-details-marker { display: none; }
+    #t3sr .t3sr-sub-details > summary:hover { color: var(--fg1); }
+    #t3sr .t3sr-sub-details > summary::before {
+      content: "▸";
+      font-size: 10px;
+      transition: transform 0.12s ease;
+    }
+    #t3sr .t3sr-sub-details[open] > summary::before {
+      transform: rotate(90deg);
+    }
+    #t3sr .t3sr-section {
+      padding: 12px 0;
+      border-top: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    #t3sr .t3sr-section:first-child {
+      border-top: none;
+      padding-top: 0;
+    }
+    #t3sr .t3sr-sec-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--fg1);
+    }
+    #t3sr .t3sr-muted {
+      font-size: 11px;
+      color: var(--fg2);
+    }
+    #t3sr .t3sr-pool-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+      gap: 8px;
+    }
+    #t3sr .t3sr-pool-card {
+      padding: 8px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+    }
+    #t3sr .t3sr-pool-name {
+      font-size: 11.5px;
+      font-weight: 600;
+      margin-bottom: 2px;
+    }
+    #t3sr .t3sr-pool-vals {
+      font-size: 11px;
+      color: var(--fg2);
+      font-variant-numeric: tabular-nums;
+    }
+    #t3sr .t3sr-prev-card {
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    #t3sr .t3sr-prev-alt {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 11px;
+      color: var(--fg2);
+      padding-top: 4px;
+      border-top: 1px solid var(--line);
+    }
+    #t3sr .t3sr-footer-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
+    }
   ` });
-  const trigger = button("", () => setQuick(quick.hidden));
-  trigger.className = "trigger";
-  trigger.innerHTML = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="4" r="2.5"/><path d="M10 7v3M4 13v-3h12v3"/><circle cx="4" cy="16" r="2.5"/><circle cx="16" cy="16" r="2.5"/></svg>';
+
+  const trigger = iconBtn("サブエージェント設定", ICON_ROSTER, () => setQuick(quick.hidden), "t3sr-trigger");
   trigger.setAttribute("aria-haspopup", "dialog");
-  const pill = button("サブエージェント設定", openSettings);
-  pill.className = "pill";
-  const quick = box("card quick"), banner = box("card"), notice = box("card notice");
-  const dialog = el("dialog", { className: "card" }), body = box("body");
+
+  const pill = el("button", { type: "button", className: "t3sr-settings-entry", onclick: openSettings },
+    span("", ""), "サブエージェント");
+  pill.firstChild.innerHTML = ICON_SETTINGS;
+
+  const quick = box("t3sr-panel t3sr-quick");
+  const banner = box("t3sr-panel t3sr-banner");
+  const notice = box("t3sr-panel t3sr-notice");
+  const dialog = el("dialog", { className: "t3sr-panel" });
+  const body = box("t3sr-dbody");
   quick.setAttribute("role", "dialog");
   notice.setAttribute("role", "status");
   for (const node of [quick, dialog]) node.setAttribute("aria-label", "サブエージェント設定");
@@ -101,7 +892,8 @@
   root.append(trigger, pill, quick, banner, dialog, notice);
 
   let state, base, online = false, loading = false, saving = false, revision = 0;
-  let anchor, tab = 0, draft, originalConfig, dirty = false, search = "", previewId = 0, noticeTimer;
+  let anchor, tab = 0, draft, originalConfig, dirty = false, search = "", onlySubagent = false, previewId = 0, noticeTimer;
+
   const providers = () => state?.catalog?.providers || [];
   const models = () => providers().flatMap(p => p.models || []);
   const key = m => m ? m.providerInstanceId + "::" + (m.slug ?? m.model) : "";
@@ -112,19 +904,32 @@
     + (p.monthlyPct != null ? " · 1m " + pct(p.monthlyPct) : "");
   const alerts = () => state?.windDown?.enabled ? state.windDown.triggeredPools || [] : [];
 
+  function tierBadge(t) {
+    const s = span("t3sr-tier", t || "—");
+    if (t) s.dataset.tier = t;
+    return s;
+  }
+
   function message(text) {
-    const node = dialog.open ? dialog.querySelector("output") : notice;
+    const node = dialog.open ? dialog.querySelector(".t3sr-status") : notice;
+    if (!node) return;
     node.hidden = false;
     node.textContent = text;
     clearTimeout(noticeTimer);
-    noticeTimer = setTimeout(() => node.hidden = true, 5000);
+    noticeTimer = setTimeout(() => { node.hidden = true; }, 4500);
   }
+
   async function request(url, method = "GET", data) {
-    const response = await fetch(url, { method, cache: "no-store", signal: AbortSignal.timeout(8000),
-      ...(data === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }) });
+    const response = await fetch(url, {
+      method,
+      cache: "no-store",
+      signal: AbortSignal.timeout(8000),
+      ...(data === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) })
+    });
     if (!response.ok) throw Error("API エラー " + response.status);
     return response.json();
   }
+
   async function refresh() {
     if (loading || saving) return;
     loading = true;
@@ -138,10 +943,13 @@
       online = !!live?.config;
       state = online ? live : snapshot?.config ? snapshot : state;
       if (!quick.hidden) renderQuick();
-      if (dialog.open && !dirty && (!draft || dialog.dataset.online !== String(online))) renderSettings();
+      if (dialog.open && !dirty && (!draft || dialog.dataset.online !== String(online))) renderSettings(true);
       schedule();
-    } finally { loading = false; }
+    } finally {
+      loading = false;
+    }
   }
+
   async function save(path, data, method = "PATCH") {
     if (saving || !online) return;
     saving = true;
@@ -158,71 +966,125 @@
     } catch (error) {
       if (!quick.hidden) renderQuick();
       if (dialog.open && !dirty) renderSettings(true);
-      message("保存できませんでした。 " + error.message);
+      message("保存できませんでした: " + error.message);
     } finally {
       saving = body.inert = quick.inert = false;
     }
   }
+
   function rule(m) {
     const p = state.config.providerRules?.[m.providerInstanceId] || {};
     const r = state.config.modelRules?.[m.key || key(m)] || {};
     const visible = p.visible !== false && r.visible !== false;
-    return { visible, allowed: visible && p.allowSubagent !== false && r.allowSubagent !== false,
-      disabled: r.disabledRoles || [] };
+    return {
+      visible,
+      allowed: visible && p.allowSubagent !== false && r.allowSubagent !== false,
+      disabled: r.disabledRoles || []
+    };
   }
+
   function choices(role) {
     return models().filter(m => {
       const r = rule(m);
       return role ? r.allowed && !r.disabled.includes(role.id) : r.visible;
     }).map(m => [key(m), m.providerName + " / " + (m.name || m.slug)]);
   }
-  function resultLine(target, result = {}) {
-    if (!target) return box("", result.reason || "候補なし");
+
+  function modelMeta(target, result = {}) {
+    if (!target) return span("t3sr-qrole-meta", span("t3sr-pct", result.reason ? "候補なし" : "—"));
     const m = byKey(key(target));
-    return row(box("tier", target.tier || result.tier || m?.profile?.tier || "—"),
-      target.modelName || m?.name || target.model, pct(result.quotaRemainingPct ?? target.quotaRemainingPct ?? m?.quotaRemainingPct));
+    const rem = result.quotaRemainingPct ?? target.quotaRemainingPct ?? m?.quotaRemainingPct;
+    return span("t3sr-qrole-meta",
+      tierBadge(target.tier || result.tier || m?.profile?.tier),
+      span("t3sr-mname", target.modelName || m?.name || target.model),
+      Number.isFinite(rem) ? span("t3sr-pct", pct(rem)) : null
+    );
   }
+
   function setQuick(open) {
     quick.hidden = !open;
     trigger.setAttribute("aria-expanded", String(open));
     if (open) { renderQuick(); schedule(); }
   }
+
   function renderQuick() {
-    quick.replaceChildren(row(title("サブエージェント"), button("閉じる", () => setQuick(false))));
-    if (!state) return quick.append("設定を取得できません。", button("再試行", refresh));
-    for (const a of alerts()) quick.append(box("warn", (a.label || a.pool) + " · " + windows(a)));
-    if (!online) quick.append(box("warn", "オフライン · 読み取り専用"));
+    const head = box("t3sr-qhead",
+      span("t3sr-qtitle", "サブエージェント"),
+      iconBtn("閉じる", ICON_CLOSE, () => setQuick(false))
+    );
+    if (!state) {
+      quick.replaceChildren(head, box("t3sr-qlist",
+        box("t3sr-row", span("t3sr-muted", "設定を取得できません。"), btn("再試行", refresh))));
+      return;
+    }
+    const scroll = box("t3sr-quick-scroll");
+    for (const a of alerts()) {
+      scroll.append(box("t3sr-warn", (a.label || a.pool) + "  " + windows(a)));
+    }
+    if (!online) {
+      scroll.append(box("t3sr-warn", "オフライン（読み取り専用）"));
+    }
+
     const controls = box("");
     controls.inert = !online;
     const patch = data => save("quick", data);
-    controls.append(row(...["Auto", "Eco", "Swarm", "Off"].map(name => {
-      const globalMode = name.toLowerCase();
-      return button(name, () => patch({ globalMode }), state.config.globalMode === globalMode);
-    })));
+
+    const seg = box("t3sr-seg", ...["Auto", "Eco", "Swarm", "Off"].map(name => {
+      const gm = name.toLowerCase();
+      return el("button", {
+        type: "button",
+        className: state.config.globalMode === gm ? "is-active" : "",
+        onclick: () => patch({ globalMode: gm })
+      }, name);
+    }));
+    controls.append(box("t3sr-seg-wrap", seg));
+
+    const qlist = box("t3sr-qlist");
+    const isOff = state.config.globalMode === "off";
     for (const r of state.config.roles.filter(r => r.showInQuick)) {
       const result = state.resolved?.[r.id];
-      const options = [["", "Auto"], ...choices(r)];
+      const options = [["", "Auto（おまかせ）"], ...choices(r)];
       if (r.selectionMode === "priority") options.unshift(["priority", "優先順位"]);
-      controls.append(box("section", check(r.name, r.enabled, roleEnabled => patch({ roleId: r.id, roleEnabled })),
-        resultLine(result?.target, result),
-        select("モデル", r.selectionMode === "pinned" ? key(r.pinned) : r.selectionMode === "priority" ? "priority" : "",
-          options, k => patch(k === "priority"
-            ? { roleId: r.id, selectionMode: "priority" }
-            : { roleId: r.id, selectionMode: k ? "pinned" : "auto", pinned: ref(byKey(k)) }))));
+      const selVal = r.selectionMode === "pinned" ? key(r.pinned) : r.selectionMode === "priority" ? "priority" : "";
+      const sel = selectField("", selVal, options, k => patch(
+        k === "priority"
+          ? { roleId: r.id, selectionMode: "priority" }
+          : { roleId: r.id, selectionMode: k ? "pinned" : "auto", pinned: ref(byKey(k)) }
+      ), true);
+      sel.setAttribute("aria-label", r.name + " のモデル");
+
+      qlist.append(box("t3sr-qrole" + (isOff || !r.enabled ? " is-dim" : ""),
+        box("t3sr-qrole-top",
+          sw(r.name, r.enabled, roleEnabled => patch({ roleId: r.id, roleEnabled }), false, true),
+          modelMeta(isOff || !r.enabled ? null : result?.target, result)
+        ),
+        box("t3sr-qrole-ctl", sel)
+      ));
     }
-    quick.append(controls, box("section", button("大本の設定を開く →", openSettings)));
+    controls.append(qlist);
+    scroll.append(controls);
+
+    const footBtn = el("button", { type: "button", className: "t3sr-menu-item", onclick: openSettings },
+      span("", "詳細設定を開く"),
+      span("", "")
+    );
+    footBtn.lastChild.innerHTML = ICON_ARROW;
+    quick.replaceChildren(head, scroll, box("t3sr-qfoot", footBtn));
   }
 
   const tabs = ["モデル管理", "役割 (Roster)", "残量・切り上げガード", "解決プレビュー"];
   const expanded = new Set();
-  function details(id, text, ...items) {
-    const d = el("details", { open: expanded.has(id) }, el("summary", {}, text), ...items);
+  function groupDetails(id, summaryEl, ...items) {
+    const d = el("details", { className: "t3sr-group", open: expanded.has(id) },
+      summaryEl, box("t3sr-group-body", ...items));
     d.ontoggle = () => { if (d.isConnected) d.open ? expanded.add(id) : expanded.delete(id); };
     return d;
   }
+
   function canLeave() {
     return !saving && (!dirty || confirm("未保存の変更を破棄しますか？"));
   }
+
   function openSettings() {
     setQuick(false);
     tab = 0;
@@ -233,78 +1095,149 @@
   }
   dialog.oncancel = e => { if (!canLeave()) e.preventDefault(); };
   dialog.onclose = () => { dirty = false; schedule(); };
+
   function renderSettings(keep = false) {
     const scroll = keep ? body.scrollTop : 0;
     dialog.dataset.online = String(online);
     originalConfig = state && JSON.stringify(state.config);
     draft = originalConfig && JSON.parse(originalConfig);
-    const header = el("header", {},
-      row(title("サブエージェント設定"), button("閉じる", () => { if (canLeave()) dialog.close(); })),
-      row(...tabs.map((name, i) => button(name, () => {
-        if (i !== tab && canLeave()) { tab = i; dirty = false; renderSettings(); }
-      }, tab === i))), el("output", { hidden: true }));
+
+    const status = el("output", { className: "t3sr-status", hidden: true });
+    const header = box("t3sr-dhead",
+      box("t3sr-dhead-top",
+        span("t3sr-dtitle", "サブエージェント設定"),
+        status,
+        iconBtn("閉じる", ICON_CLOSE, () => { if (canLeave()) dialog.close(); })
+      ),
+      box("t3sr-tabs", ...tabs.map((name, i) => el("button", {
+        type: "button",
+        className: "t3sr-tab" + (tab === i ? " is-active" : ""),
+        onclick: () => { if (i !== tab && canLeave()) { tab = i; dirty = false; renderSettings(); } }
+      }, name)))
+    );
+
     dialog.replaceChildren(header, body);
     body.replaceChildren();
-    if (!draft) return body.append("設定を取得できません。", button("再試行", refresh));
-    if (!online) header.append(box("warn", "API に接続できないため読み取り専用です。"));
-    body.oninput = e => { if (tab === 1 || tab === 2) dirty = true; };
+    if (!draft) {
+      body.append(box("t3sr-row", span("t3sr-muted", "設定を取得できません。"), btn("再試行", refresh)));
+      return;
+    }
+    if (!online) body.append(box("t3sr-warn", "API に接続できないため読み取り専用です。"));
+
+    body.oninput = () => { if (tab === 1 || tab === 2) dirty = true; };
     [modelTab, roleTab, guardTab, previewTab][tab]();
-    if (!online) for (const input of body.querySelectorAll("button,input:not([type=search]),textarea,select")) {
-      if (input.dataset.offline !== "ok") input.disabled = true;
+    if (!online) {
+      for (const input of body.querySelectorAll("button,input:not([type=search]),textarea,select")) {
+        if (input.dataset.offline !== "ok") input.disabled = true;
+      }
     }
     body.scrollTop = scroll;
   }
+
   function modelTab() {
     const list = box("");
-    const input = el("input", { type: "search", placeholder: "プロバイダ・モデルを検索", value: search });
+    const searchInput = el("input", {
+      type: "search",
+      className: "t3sr-input",
+      placeholder: "プロバイダ・モデルを検索…",
+      value: search
+    });
+
     function filter() {
-      const query = search.trim().toLowerCase();
+      const q = search.trim().toLowerCase();
       for (const group of list.children) {
         let count = 0;
-        for (const model of group.querySelectorAll(".model")) {
-          model.hidden = !model.dataset.search.includes(query);
-          if (!model.hidden) count++;
+        for (const mrow of group.querySelectorAll(".t3sr-mrow")) {
+          const matchText = !q || mrow.dataset.search.includes(q);
+          const matchSub = !onlySubagent || mrow.dataset.allowed === "1";
+          mrow.hidden = !(matchText && matchSub);
+          if (!mrow.hidden) count++;
         }
-        group.hidden = !count && !!query;
-        group.open = !!query || expanded.has(group.dataset.id);
+        group.hidden = !count && (!!q || onlySubagent);
+        group.open = !!q || expanded.has(group.dataset.id);
       }
     }
-    input.oninput = () => { search = input.value; filter(); };
+    searchInput.oninput = () => { search = searchInput.value; filter(); };
+    const subOnlySw = sw("サブ可のみ", onlySubagent, v => { onlySubagent = v; filter(); }, false, true);
+    subOnlySw.querySelector("input").dataset.offline = "ok";
+
     for (const p of providers()) {
-      const id = p.instanceId, pr = draft.providerRules?.[id] || {};
-      const patch = data => save("provider-rule", { providerInstanceId: id, ...data });
-      const group = details(id, p.displayName + " · " + (p.models?.length || 0),
-        row(check("T3 で表示・利用", pr.visible !== false, visible => patch({ visible })),
-          check("サブエージェント可", pr.allowSubagent !== false && pr.visible !== false,
-            allowSubagent => patch({ allowSubagent }), pr.visible === false)));
-      group.dataset.id = id;
-      for (const m of p.models || []) {
-        const r = rule(m), card = { ...m.profile };
+      const id = p.instanceId;
+      const pr = draft.providerRules?.[id] || {};
+      const patchProv = data => save("provider-rule", { providerInstanceId: id, ...data });
+
+      const provVis = sw("表示", pr.visible !== false, visible => patchProv({ visible }), false, true);
+      const provSub = sw("サブ可", pr.allowSubagent !== false && pr.visible !== false,
+        allowSubagent => patchProv({ allowSubagent }), pr.visible === false, true);
+      for (const s of [provVis, provSub]) s.addEventListener("click", e => e.stopPropagation());
+
+      const sum = el("summary", {},
+        span("", p.displayName, span("t3sr-count", String(p.models?.length || 0))),
+        box("t3sr-mrow-ctl", provVis, provSub)
+      );
+
+      const rows = (p.models || []).map(m => {
+        const r = rule(m);
+        const card = { ...m.profile };
         const update = data => save("model-rule", { ...ref(m), ...data });
-        const item = box("model", row(title(m.name || m.slug), box("tier", card.tier || "—"), pct(m.quotaRemainingPct)),
-          row(check("T3 で表示・利用", r.visible, visible => update({ visible }), pr.visible === false),
-            check("サブエージェント可", r.allowed, allowSubagent => update({ allowSubagent }),
-              !r.visible || pr.allowSubagent === false)));
-        item.dataset.search = [id, p.displayName, m.name, m.slug].join(" ").toLowerCase();
-        if (r.allowed) item.append(details(key(m), "役割と特性" + (card.isOverridden ? " · 編集済み" : ""),
-          row(...draft.roles.map(role => check(role.name, !r.disabled.includes(role.id),
-            toggleRoleAllowed => update({ toggleRoleId: role.id, toggleRoleAllowed })))),
-          choice(card, "tier", "Tier", ["S", "A", "B"]), field(card, "bestFor", "得意用途"),
-          field(card, "avoidFor", "避ける用途"),
-          row(button("特性を保存", () => save("model-card", { ...ref(m), tier: card.tier,
-            bestFor: card.bestFor, avoidFor: card.avoidFor }), true),
-          button("初期値に戻す", () => save("model-card", { ...ref(m), reset: true })))));
-        group.append(item);
-      }
-      list.append(group);
+
+        const mrow = box("t3sr-mrow",
+          box("t3sr-mrow-main",
+            box("t3sr-mrow-info",
+              tierBadge(card.tier),
+              span("t3sr-mname", m.name || m.slug),
+              Number.isFinite(m.quotaRemainingPct) ? span("t3sr-pct", pct(m.quotaRemainingPct)) : null
+            ),
+            box("t3sr-mrow-ctl",
+              sw("表示", r.visible, visible => update({ visible }), pr.visible === false, true),
+              sw("サブ可", r.allowed, allowSubagent => update({ allowSubagent }), !r.visible || pr.allowSubagent === false, true)
+            )
+          )
+        );
+        mrow.dataset.search = [id, p.displayName, m.name, m.slug].join(" ").toLowerCase();
+        mrow.dataset.allowed = r.allowed ? "1" : "0";
+
+        if (r.allowed) {
+          const sub = el("details", { className: "t3sr-sub-details", open: expanded.has(key(m)) },
+            el("summary", {}, "役割・特性カード" + (card.isOverridden ? "（編集済み）" : "")),
+            box("t3sr-msub",
+              box("t3sr-row", ...draft.roles.map(role =>
+                chipToggle(role.name, !r.disabled.includes(role.id),
+                  toggleRoleAllowed => update({ toggleRoleId: role.id, toggleRoleAllowed }))
+              )),
+              box("t3sr-row",
+                choice(card, "tier", "Tier", ["S", "A", "B"]),
+                field(card, "bestFor", "得意用途"),
+                field(card, "avoidFor", "避ける用途")
+              ),
+              box("t3sr-row",
+                btn("特性を保存", () => save("model-card", {
+                  ...ref(m), tier: card.tier, bestFor: card.bestFor, avoidFor: card.avoidFor
+                }), "primary"),
+                btn("初期値に戻す", () => save("model-card", { ...ref(m), reset: true }), "ghost")
+              )
+            )
+          );
+          sub.ontoggle = () => { if (sub.isConnected) sub.open ? expanded.add(key(m)) : expanded.delete(key(m)); };
+          mrow.append(sub);
+        }
+        return mrow;
+      });
+
+      const grp = groupDetails(id, sum, ...rows);
+      grp.dataset.id = id;
+      list.append(grp);
     }
-    body.append(input, list);
+
+    body.append(box("t3sr-toolbar", searchInput, subOnlySw), list);
     filter();
   }
+
   function saveDraft() {
     if (!online) return message("API に再接続してから保存してください。");
-    if (originalConfig !== JSON.stringify(state.config))
-      return message("別の画面で設定が更新されました。設定を開き直してください。");
+    if (originalConfig !== JSON.stringify(state.config)) {
+      return message("別画面で設定が更新されました。設定を開き直してください。");
+    }
     for (const input of body.querySelectorAll("input")) {
       if (!input.validity.valid) {
         const group = input.closest("details");
@@ -312,104 +1245,211 @@
         return input.reportValidity();
       }
     }
-    if (draft.roles.some(r => !r.name.trim() || (r.selectionMode === "pinned" && !r.pinned)))
+    if (draft.roles.some(r => !r.name.trim() || (r.selectionMode === "pinned" && !r.pinned))) {
       return message("役割名と固定モデルを確認してください。");
+    }
     return save("config", draft, "PUT");
   }
+
   function roleTab() {
     const list = box("");
     function addRole(r) {
       const options = choices(r);
       const priorities = box("");
       function drawPriority() {
-        priorities.replaceChildren(...(r.priority || []).map((m, i) => row(
-          (i + 1) + ". " + key(m), button("削除", () => {
-            dirty = true; r.priority.splice(i, 1); drawPriority();
-          }))), select("優先順位に追加", "", [["", "モデルを選択"], ...options], k => {
-          if (k && !(r.priority || []).some(m => key(m) === k)) {
-            dirty = true;
-            (r.priority ||= []).push(ref(byKey(k)));
-          }
-          drawPriority();
-        }));
+        priorities.replaceChildren(
+          ...(r.priority || []).map((m, i) => box("t3sr-between",
+            span("t3sr-muted", (i + 1) + ". " + key(m)),
+            btn("削除", () => { dirty = true; r.priority.splice(i, 1); drawPriority(); }, "ghost")
+          )),
+          selectField("優先順位リストに追加", "", [["", "モデルを選択…"], ...options], k => {
+            if (k && !(r.priority || []).some(m => key(m) === k)) {
+              dirty = true;
+              (r.priority ||= []).push(ref(byKey(k)));
+            }
+            drawPriority();
+          })
+        );
       }
       drawPriority();
-      const group = details("role:" + r.id, r.name + " · " + r.id,
-        row(field(r, "name", "名前"), field(r, "description", "説明")),
-        row(toggle(r, "enabled", "有効"), toggle(r, "showInQuick", "クイック表示"),
-          toggle(r, "preferCrossFamily", "別系統を優先"), toggle(r, "readOnly", "読取専用")),
-        row(choice(r, "selectionMode", "選定方式", [["auto", "Auto"], ["priority", "優先順位"], ["pinned", "固定"]]),
-          choice(r, "autoPolicy", "Auto 方針", ["coding", "reasoning", "fast", "balanced"]),
+
+      const sum = el("summary", {},
+        span("", r.name, span("t3sr-count", r.id)),
+        span("t3sr-muted", r.enabled ? r.selectionMode : "無効")
+      );
+      const inner = box("t3sr-mrow",
+        box("t3sr-row", field(r, "name", "名前"), field(r, "description", "説明")),
+        box("t3sr-row",
+          toggle(r, "enabled", "有効"),
+          toggle(r, "showInQuick", "クイック表示"),
+          toggle(r, "preferCrossFamily", "別系統を優先"),
+          toggle(r, "readOnly", "読取専用")
+        ),
+        box("t3sr-row",
+          choice(r, "selectionMode", "選定方式", [["auto", "Auto"], ["priority", "優先順位"], ["pinned", "固定"]]),
+          choice(r, "autoPolicy", "Auto 方針", [["coding", "実装 (coding)"], ["reasoning", "高推論 (reasoning)"], ["fast", "高速・節約 (fast)"], ["balanced", "バランス (balanced)"]]),
           choice(r, "isolation", "隔離", ["shared", "worktree"]),
-          choice(r, "effort", "推論強度", [["", "既定"], "low", "medium", "high", "xhigh", "max"])),
-        select("固定モデル", key(r.pinned), [["", "未指定"], ...options], k => r.pinned = ref(byKey(k))),
-        priorities, field(r, "guidance", "役割プロンプト", "area"));
-      if (!["worker", "auditor", "researcher", "architect", "tester"].includes(r.id))
-        group.append(button("役割を削除", () => {
+          choice(r, "effort", "推論強度", [["", "既定"], "low", "medium", "high", "xhigh", "max"])
+        ),
+        selectField("固定モデル", key(r.pinned), [["", "未指定"], ...options], k => { r.pinned = ref(byKey(k)); }),
+        priorities,
+        field(r, "guidance", "役割プロンプト", "area")
+      );
+      inner.style.display = "flex";
+      inner.style.flexDirection = "column";
+      inner.style.gap = "10px";
+
+      if (!["worker", "auditor", "researcher", "architect", "tester"].includes(r.id)) {
+        inner.append(box("t3sr-row", btn("この役割を削除", () => {
           dirty = true;
           draft.roles = draft.roles.filter(role => role !== r);
           group.remove();
-        }));
+        }, "ghost")));
+      }
+      const group = groupDetails("role:" + r.id, sum, inner);
       list.append(group);
       return group;
     }
+
     draft.roles.forEach(addRole);
-    body.append(row(field(draft, "maxConcurrent", "同時実行上限", "number"),
-      toggle(draft, "allowRecursive", "再委任を許可")), list, row(button("＋ 役割を追加", () => {
-      const role = { id: "custom-" + Date.now(), name: "新しい役割", description: "", enabled: true,
-        showInQuick: true, selectionMode: "auto", autoPolicy: "balanced", isolation: "shared",
-        priority: [], guidance: "", effort: "", readOnly: false, preferCrossFamily: false };
-      dirty = true;
-      draft.roles.push(role);
-      const group = addRole(role);
-      group.open = true;
-      group.querySelector("input").select();
-    }), button("役割を保存", saveDraft, true)));
+    body.append(
+      box("t3sr-section",
+        box("t3sr-row",
+          field(draft, "maxConcurrent", "同時実行上限", "number"),
+          toggle(draft, "allowRecursive", "孫エージェント（再委任）を許可")
+        )
+      ),
+      list,
+      box("t3sr-footer-bar",
+        btn("＋ 役割を追加", () => {
+          const role = {
+            id: "custom-" + Date.now(), name: "新しい役割", description: "", enabled: true,
+            showInQuick: true, selectionMode: "auto", autoPolicy: "balanced", isolation: "shared",
+            priority: [], guidance: "", effort: "", readOnly: false, preferCrossFamily: false
+          };
+          dirty = true;
+          draft.roles.push(role);
+          const group = addRole(role);
+          group.open = true;
+          group.querySelector("input")?.select();
+        }),
+        btn("変更を保存", saveDraft, "primary")
+      )
+    );
   }
+
   function guardTab() {
-    const q = draft.quota, w = draft.windDown;
-    body.append(title(state.catalog.quotaOk ? "残量プラグイン接続済み" : "残量データ未取得"));
-    for (const [k, pool] of Object.entries(state.catalog.quotaPools || {}))
-      body.append(row(title(pool.label || pool.pool || k), windows(pool)));
-    body.append(box("section", toggle(q, "enabled", "起動前の残量ガード"),
-      row(field(q, "hardSkipPct", "スキップしきい値 (%)", "number"), field(q, "avoidBelowPct", "回避しきい値 (%)", "number"))));
-    if (!w) return body.append("切り上げ機能は未接続です。");
-    body.append(box("section", row(toggle(w, "enabled", "切り上げガード"), toggle(w, "mainWarnEnabled", "メインに警告")),
-      row(field(w, "fiveHourThresholdPct", "5h しきい値 (%)", "number"),
-        field(w, "weeklyThresholdPct", "1w しきい値 (%)", "number"),
-        choice(w, "subagentMode", "子スレッドでの動作", [["confirm", "確認"], ["auto", "自動送信"]])),
-      field(w, "subagentPromptTemplate", "子スレッドへの定型文", "area"),
-      field(w, "mainWarningTemplate", "メインの警告文", "area"),
-      "{{provider}} · {{5h}} · {{1w}} · {{resetAt}}"), row(button("ガードを保存", saveDraft, true)));
+    const q = draft.quota;
+    const w = draft.windDown;
+
+    const pools = Object.entries(state.catalog.quotaPools || {});
+    const poolSection = box("t3sr-section",
+      span("t3sr-sec-title", state.catalog.quotaOk ? "利用枠モニター（t3code-quota-plugin 連携）" : "利用枠データ未取得"),
+      pools.length
+        ? box("t3sr-pool-grid", ...pools.map(([k, pool]) =>
+            box("t3sr-pool-card",
+              box("t3sr-pool-name", pool.label || pool.pool || k),
+              box("t3sr-pool-vals", windows(pool))
+            )))
+        : span("t3sr-muted", "残量スナップショットが見つかりません。")
+    );
+
+    const preSection = box("t3sr-section",
+      box("t3sr-between",
+        span("t3sr-sec-title", "起動前の残量ガード"),
+        toggle(q, "enabled", "有効")
+      ),
+      box("t3sr-row",
+        field(q, "hardSkipPct", "ハード除外しきい値 (%)", "number"),
+        field(q, "avoidBelowPct", "回避・事前ブリーフィングしきい値 (%)", "number")
+      )
+    );
+
+    body.append(poolSection, preSection);
+    if (!w) {
+      body.append(box("t3sr-section", span("t3sr-muted", "切り上げ機能は未接続です。")));
+      return;
+    }
+
+    body.append(
+      box("t3sr-section",
+        box("t3sr-between",
+          span("t3sr-sec-title", "切り上げ定型文ガード"),
+          toggle(w, "enabled", "有効")
+        ),
+        box("t3sr-row",
+          field(w, "fiveHourThresholdPct", "5h しきい値 (%)", "number"),
+          field(w, "weeklyThresholdPct", "1w しきい値 (%)", "number"),
+          choice(w, "subagentMode", "子スレッド動作", [["auto", "自動送信"], ["confirm", "確認バナー"]])
+        ),
+        toggle(w, "mainWarnEnabled", "メインスレッドにも警告バナーを表示（自動送信はしません）"),
+        field(w, "subagentPromptTemplate", "子スレッドへ送る切り上げ定型文", "area"),
+        field(w, "mainWarningTemplate", "メインスレッド用警告文", "area"),
+        span("t3sr-muted", "利用可能な変数: {{provider}} · {{5h}} · {{1w}} · {{resetAt}}")
+      ),
+      box("t3sr-footer-bar", span("", ""), btn("変更を保存", saveDraft, "primary"))
+    );
   }
+
   function previewTab() {
     const output = box("");
-    let parent = "", complexity = "standard";
+    let parent = "";
+    let complexity = "standard";
+
     async function resolve() {
-      const id = ++previewId, m = byKey(parent);
-      output.replaceChildren("解決中…");
+      const id = ++previewId;
+      const m = byKey(parent);
+      output.replaceChildren(span("t3sr-muted", "解決中…"));
       const cached = state.resolvedByComplexity?.[complexity] || state.resolved;
       const rows = await Promise.all(draft.roles.map(async r => {
         try {
-          const result = online ? await request(base + "/api/resolve", "POST", { role: r.id, complexity,
-            parentProvider: m?.providerInstanceId || "", parentModel: m?.slug || "" }) : cached?.[r.id];
+          const result = online
+            ? await request(base + "/api/resolve", "POST", {
+                role: r.id, complexity,
+                parentProvider: m?.providerInstanceId || "",
+                parentModel: m?.slug || ""
+              })
+            : cached?.[r.id];
           if (!result) throw Error();
-          const item = box("model", title(r.name), resultLine(result.target, result), result.target ? result.reason : "");
+          const card = box("t3sr-prev-card",
+            box("t3sr-between", span("t3sr-sec-title", r.name), modelMeta(result.target, result)),
+            span("t3sr-muted", result.target ? result.reason : (result.reason || "候補なし"))
+          );
           for (const alt of result.tierRepresentatives || result.alternatives || []) {
-            if (key(alt) !== key(result.target) && (!alt.tier || alt.tier !== result.tier))
-              item.append(row("代替", resultLine(alt), alt.bestFor || ""));
+            if (key(alt) !== key(result.target) && (!alt.tier || alt.tier !== result.tier)) {
+              card.append(box("t3sr-prev-alt",
+                span("t3sr-muted", "別Tier"),
+                modelMeta(alt),
+                alt.bestFor ? span("t3sr-muted", "· " + alt.bestFor) : null
+              ));
+            }
           }
-          return item;
-        } catch { return box("warn", r.name + " · 解決できませんでした"); }
+          return card;
+        } catch {
+          return box("t3sr-warn", r.name + " · 解決できませんでした");
+        }
       }));
       if (id === previewId) output.replaceChildren(...rows);
     }
-    const level = select("難易度", complexity, ["light", "standard", "heavy"], v => { complexity = v; resolve(); });
-    level.querySelector("select").dataset.offline = "ok";
-    body.append(row(select("親モデル", "", [["", "未指定"], ...choices()], v => { parent = v; resolve(); }), level),
-      output, button("設定をリセット", () => {
-        if (confirm("全設定を初期値に戻しますか？")) save("reset", {}, "POST");
-      }));
+
+    const levelSel = selectField("タスク難易度", complexity,
+      [["light", "light（単純・量産）"], ["standard", "standard（標準）"], ["heavy", "heavy（難解・重要）"]],
+      v => { complexity = v; resolve(); });
+    levelSel.querySelector("select").dataset.offline = "ok";
+
+    body.append(
+      box("t3sr-toolbar",
+        selectField("親モデル（クロスファミリー確認用）", "", [["", "未指定"], ...choices()], v => { parent = v; resolve(); }),
+        levelSel
+      ),
+      output,
+      box("t3sr-footer-bar",
+        btn("全設定を初期値に戻す", () => {
+          if (confirm("全設定を初期値に戻しますか？")) save("reset", {}, "POST");
+        }, "ghost"),
+        span("t3sr-muted", "MCP: t3-subagent-roster")
+      )
+    );
     resolve();
   }
 
@@ -417,8 +1457,8 @@
     const selected = '[aria-pressed="true"],[aria-selected="true"],[data-state="active"],[data-active="true"]';
     const normalize = text => text?.trim().toLowerCase().replace(/\s+/g, " ");
     for (const picker of document.querySelectorAll("[data-model-picker-content]")) {
-      const tabs = [...picker.querySelectorAll("[data-model-picker-sidebar] [data-model-picker-provider]")];
-      const active = tabs.find(t => t.matches(selected) || t.querySelector(selected));
+      const tabsEl = [...picker.querySelectorAll("[data-model-picker-sidebar] [data-model-picker-provider]")];
+      const active = tabsEl.find(t => t.matches(selected) || t.querySelector(selected));
       const provider = active?.dataset.modelPickerProvider;
       const allHidden = state?.hiddenModels || [];
       const hidden = (!provider || provider === "favorites") ? allHidden : allHidden.filter(m => m.providerInstanceId === provider);
@@ -431,24 +1471,26 @@
       }
     }
   }
-  function currentPool(btn) {
-    const text = ((btn.getAttribute("aria-label") || "") + " " + (btn.textContent || "")).toLowerCase();
+
+  function currentPool(btnEl) {
+    const text = ((btnEl.getAttribute("aria-label") || "") + " " + (btnEl.textContent || "")).toLowerCase();
     if (/opencode|glm[- ]|deepseek[- ]v|kimi|minimax/.test(text)) return "opencode-go";
     if (/antigravity|gemini|neon|carbon|hydrogen|claude|sonnet|opus|haiku/.test(text))
       return "antigravity:" + (/claude|sonnet|opus|haiku|gpt/.test(text) ? "claude_gpt" : "gemini");
     if (/codex|gpt[- ][56]|astra|\bsol\b|\bterra\b|\bluna\b|-sol|-terra|-luna/.test(text)) return "codex";
     return "";
   }
+
   const visible = n => !!n?.getClientRects().length && getComputedStyle(n).visibility !== "hidden";
   const dismissed = new Set(), attempted = new Set(), sent = new Set();
   let sending = "", bannerSignature = "";
+
   function context() {
     if (!anchor?.isConnected || trigger.hidden || dialog.open) return null;
     const a = alerts().find(a => a.pool === currentPool(anchor));
     if (!a) return null;
     const parts = location.pathname.split("/").filter(Boolean);
     const childRoute = parts.length >= 2 && /^(delegated-task|child|subagent)s?$/i.test(parts.at(-2));
-    // A child link or a background-task badge in the parent timeline is not a child composer.
     const view = anchor.closest('[data-subagent-view]:not([data-subagent-view="false"]),[data-thread-kind="subagent"],[data-delegated-task-view="true"]');
     const threadId = anchor.closest("[data-thread-id]")?.dataset.threadId || parts.at(-1) || "";
     const child = !!(childRoute || view) && !!threadId && !/^(delegated-task|child|subagent)s?$/i.test(threadId);
@@ -464,6 +1506,7 @@
       .filter(n => visible(n) && !n.closest('[aria-hidden="true"]'));
     return { id, child, threadId, a, form, editor: editors.length === 1 ? editors[0] : null };
   }
+
   const contents = editor => (editor.value ?? editor.innerText).trim();
   function insert(editor, text) {
     if (!editor || editor.disabled || editor.readOnly || !text) return false;
@@ -479,6 +1522,7 @@
     return document.execCommand("insertText", false, addition);
   }
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
   async function send(c, automatic) {
     if (sending || !online || !c.child || document.hidden) return;
     const { id, threadId, a, form, editor } = c;
@@ -493,8 +1537,9 @@
     attempted.add(id);
     sending = id;
     try {
-      if (!editor || !prompt || !safe() || (contents(editor) && (automatic || contents(editor) !== prompt)))
+      if (!editor || !prompt || !safe() || (contents(editor) && (automatic || contents(editor) !== prompt))) {
         throw Error("下書き・添付・送信先を確認してください。");
+      }
       if (!contents(editor) && !insert(editor, prompt)) throw Error("入力欄に挿入できません。");
       await wait(250);
       if (!safe() || contents(editor) !== prompt) throw Error("送信先または本文が変わりました。");
@@ -511,9 +1556,14 @@
         await request(base + "/api/winddown/ack", "POST", { threadId, pool: a.pool, resetAt: a.resetAt ?? 0 });
         try { localStorage.removeItem("t3sr:sent:" + id); } catch {}
       } catch { message("送信済みですがサーバーへの記録に失敗しました。"); }
-    } catch (error) { message(error.message); }
-    finally { sending = ""; schedule(); }
+    } catch (error) {
+      message(error.message);
+    } finally {
+      sending = "";
+      schedule();
+    }
   }
+
   function updateBanner() {
     const c = context();
     banner.hidden = !c || !quick.hidden;
@@ -530,24 +1580,33 @@
     const signature = JSON.stringify([id, a, child, online, sending]);
     if (signature === bannerSignature) return;
     bannerSignature = signature;
-    const actions = row(button("定型文をコピー", async () => {
-      try { await navigator.clipboard.writeText(a.subagentPrompt); message("コピーしました"); }
-      catch { message("コピーできませんでした"); }
-    }), button("入力欄へ挿入", () => {
-      const now = context();
-      if (now?.id !== id || !insert(now.editor, a.subagentPrompt)) message("入力欄を確認してください。");
-    }));
+
+    const actions = box("t3sr-row",
+      btn("定型文をコピー", async () => {
+        try { await navigator.clipboard.writeText(a.subagentPrompt); message("コピーしました"); }
+        catch { message("コピーできませんでした"); }
+      }),
+      btn("入力欄へ挿入", () => {
+        const now = context();
+        if (now?.id !== id || !insert(now.editor, a.subagentPrompt)) message("入力欄を確認してください。");
+      })
+    );
     if (child && online) {
-      const action = button(sending ? "送信中…" : "切り上げ指示を送信", () => {
+      const action = btn(sending ? "送信中…" : "切り上げ指示を送信", () => {
         const now = context();
         if (now?.id === id) void send(now, false);
-      }, true);
+      }, "primary");
       action.disabled = !!sending;
       actions.append(action);
     }
-    actions.append(button("閉じる", () => { dismissed.add(id); schedule(); }));
-    banner.replaceChildren(row(title(a.label || a.pool), windows(a)),
-      box("warn", child ? a.subagentPrompt : a.mainWarning || "利用枠が残りわずかです。"), actions);
+    banner.replaceChildren(
+      box("t3sr-between",
+        span("t3sr-qtitle", (a.label || a.pool) + " · " + windows(a)),
+        iconBtn("閉じる", ICON_CLOSE, () => { dismissed.add(id); schedule(); })
+      ),
+      box("t3sr-warn", child ? a.subagentPrompt : a.mainWarning || "利用枠が残りわずかです。"),
+      actions
+    );
   }
 
   let queued = false;
@@ -557,6 +1616,7 @@
     requestAnimationFrame(() => { queued = false; sync(); });
   }
   const px = n => Math.round(n) + "px";
+
   function sync() {
     filterPicker();
     const html = document.documentElement;
@@ -564,16 +1624,24 @@
     const quota = document.querySelector("#t3-dsh-quota-layer .t3dq-trigger");
     root.classList.toggle("dark", (theme || quota?.dataset.theme || getComputedStyle(html).colorScheme) === "dark"
       || (!theme && !quota?.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches));
-    const v = window.visualViewport, x = v?.offsetLeft || 0, y = v?.offsetTop || 0;
+
+    const v = window.visualViewport;
+    const x = v?.offsetLeft || 0, y = v?.offsetTop || 0;
     const w = v?.width || innerWidth, h = v?.height || innerHeight;
+
     const settings = /^\/settings(?:\/|$)/.test(location.pathname);
     pill.hidden = !settings;
     if (settings) Object.assign(pill.style, { top: px(y + 10), left: px(x + w - pill.offsetWidth - 14) });
+
     if (dialog.open) {
-      const width = Math.min(810, w - 20), height = Math.min(740, h - 24);
-      Object.assign(dialog.style, { width: px(width), height: px(height),
-        left: px(x + (w - width) / 2), top: px(y + (h - height) / 2) });
+      const width = Math.min(780, w - 24);
+      const height = Math.min(700, h - 28);
+      Object.assign(dialog.style, {
+        width: px(width), height: px(height),
+        left: px(x + (w - width) / 2), top: px(y + (h - height) / 2)
+      });
     }
+
     const next = settings ? null : [...document.querySelectorAll('[data-chat-provider-model-picker="true"]')]
       .filter(b => visible(b) && !b.closest('[role="dialog"],[data-slot="dialog-popup"]')).at(-1);
     if (next !== anchor) {
@@ -584,8 +1652,10 @@
     const rect = anchor?.getBoundingClientRect();
     const ring = visible(quota) && quota.dataset.hidden !== "1" && getComputedStyle(quota).opacity !== "0";
     const r = ring ? quota.getBoundingClientRect() : rect;
-    const left = r?.left - 32, top = r?.top + (r?.height - 28) / 2;
+    const left = r?.left - 32;
+    const top = r?.top + (r?.height - 28) / 2;
     const hit = rect && document.elementFromPoint(rect.left + Math.min(12, rect.width / 2), rect.top + rect.height / 2);
+
     trigger.hidden = !rect || !hit || (!anchor.contains(hit) && !hit.contains(anchor)) ||
       left < x || top < y || left + 28 > x + w || top + 28 > y + h || dialog.open;
     if (trigger.hidden) {
@@ -593,33 +1663,42 @@
       banner.hidden = true;
       return;
     }
+
     const mode = state?.config?.globalMode || "off";
-    const color = { auto: "#14b8a6", eco: "#65a30d", swarm: "#8b5cf6", off: "#929292" }[mode];
-    trigger.style.setProperty("--dot", color);
-    trigger.classList.toggle("alert", !!alerts().length);
-    trigger.title = "サブエージェント設定 · " + mode;
+    trigger.classList.toggle("is-off", mode === "off");
+    trigger.classList.toggle("is-alert", !!alerts().length);
+    trigger.title = "サブエージェント設定（" + mode + "）";
     trigger.setAttribute("aria-label", trigger.title);
     Object.assign(trigger.style, { left: px(left), top: px(top) });
+
     updateBanner();
     const panel = !quick.hidden ? quick : !banner.hidden ? banner : null;
     if (panel) {
       const edge = panel === banner ? context()?.form?.getBoundingClientRect() || rect : rect;
-      const width = Math.min(w - 20, panel === quick ? 354 : 520);
-      const above = edge.top - y - 18, below = y + h - edge.bottom - 18;
+      const width = Math.min(w - 20, panel === quick ? 316 : 480);
+      const above = edge.top - y - 18;
+      const below = y + h - edge.bottom - 18;
       const up = above >= below;
-      Object.assign(panel.style, { width: px(width), maxHeight: px(Math.max(0, above, below)),
-        left: px(Math.max(x + 10, Math.min(left + 14 - width / 2, x + w - width - 10))) });
+      Object.assign(panel.style, {
+        width: px(width),
+        maxHeight: px(Math.max(0, above, below)),
+        left: px(Math.max(x + 10, Math.min(left + 14 - width / 2, x + w - width - 10)))
+      });
       panel.style.top = px(up ? edge.top - 8 - panel.offsetHeight : edge.bottom + 8);
     }
   }
+
   function boot() {
     document.head.append(style);
     document.body.append(root);
     new MutationObserver(records => {
       if (records.some(m => !root.contains(m.target))) schedule();
-    }).observe(document.documentElement, { subtree: true, childList: true, characterData: true,
-      attributes: true, attributeFilter: ["aria-label", "aria-selected", "aria-pressed", "data-state", "data-active",
-        "class", "style", "data-hidden", "data-theme", "data-t3-quota-pad", "data-model-picker-provider"] });
+    }).observe(document.documentElement, {
+      subtree: true, childList: true, characterData: true,
+      attributes: true,
+      attributeFilter: ["aria-label", "aria-selected", "aria-pressed", "data-state", "data-active",
+        "class", "style", "data-hidden", "data-theme", "data-t3-quota-pad", "data-model-picker-provider"]
+    });
     document.addEventListener("pointerdown", e => {
       if (!quick.hidden && !quick.contains(e.target) && !trigger.contains(e.target)) setQuick(false);
     }, true);
@@ -636,6 +1715,7 @@
     refresh();
     setInterval(refresh, 30000);
   }
+
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot, { once: true });
   else boot();
 })();
