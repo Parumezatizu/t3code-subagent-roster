@@ -48,6 +48,10 @@ type TierRep struct {
 type ResolveResult struct {
 	PluginEnabled       bool             `json:"pluginEnabled"`
 	Bypass              bool             `json:"bypass,omitempty"`
+	SelectionFreedom    string           `json:"selectionFreedom,omitempty"`
+	EligibleCount       int              `json:"eligibleCount"`
+	CandidatePool       []TierRep        `json:"candidatePool,omitempty"`
+	PoolGuidance        string           `json:"poolGuidance,omitempty"`
 	Complexity          string           `json:"complexity"`
 	Tier                string           `json:"tier"`
 	BestFor             string           `json:"bestFor"`
@@ -255,6 +259,9 @@ func Resolve(cfg *config.Config, snap *catalog.Snapshot, req ResolveRequest) Res
 		return scored[i].ModelName < scored[j].ModelName
 	})
 
+	base.EligibleCount = len(filtered)
+	base.CandidatePool = buildCandidatePool(scored, modelLookup)
+
 	reps := map[string]TierRep{}
 	for _, a := range scored {
 		m := modelLookup[config.ModelKey(a.ProviderInstanceID, a.Model)]
@@ -303,6 +310,16 @@ func Resolve(cfg *config.Config, snap *catalog.Snapshot, req ResolveRequest) Res
 	base.QuotaRemainingPct = bestModel.QuotaRemainingPct
 	base.Tier, base.BestFor, base.AvoidFor = bestModel.Profile.Tier, bestModel.Profile.BestFor, bestModel.Profile.AvoidFor
 	base.QuotaFiveHourPct, base.QuotaWeeklyPct = bestModel.QuotaFiveHourPct, bestModel.QuotaWeeklyPct
+	switch {
+	case role.SelectionMode == config.SelectPinned && preference != "":
+		base.SelectionFreedom = "strict_pinned"
+	case role.SelectionMode == config.SelectPriority && preference != "":
+		base.SelectionFreedom = "priority_fallback"
+		base.PoolGuidance = "優先順位リスト順を基本としつつ、障害や枠不足時は candidatePool の次候補へフォールバックしてください。"
+	default:
+		base.SelectionFreedom = "flexible_pool"
+		base.PoolGuidance = "Auto モードです。target は推奨 1 位ですが単一固定ではありません。タスクの性質・難しさ・並列負荷分散・残量に応じて candidatePool（S/A/B 複数候補）から最適なモデルを柔軟に選択・フォールバックして構いません。"
+	}
 	if cfg.Quota.Enabled && winddown.Below(base.QuotaRemainingPct, cfg.Quota.AvoidBelowPct) {
 		base.Guidance += "\n途中で枠切れしても親が拾い直さずに済むよう小さく区切って進捗・変更ファイルを報告せよ。"
 	}
@@ -333,6 +350,59 @@ func Resolve(cfg *config.Config, snap *catalog.Snapshot, req ResolveRequest) Res
 	}
 	base.Reason = strings.Join(reasonParts, " / ")
 	return base
+}
+
+// buildCandidatePool constructs a diverse, redundant pool (up to 2 per tier, max 6 total)
+// preferring distinct providers/families within each tier so Auto mode has real flexibility & fallback.
+func buildCandidatePool(scored []CandidateScore, modelLookup map[string]catalog.ModelInfo) []TierRep {
+	byTier := map[string][]TierRep{"S": {}, "A": {}, "B": {}}
+	seenFamilyPerTier := map[string]map[string]bool{"S": {}, "A": {}, "B": {}}
+	seenKey := map[string]bool{}
+
+	// First pass: pick top candidate per tier, and a second candidate from a different family/provider
+	for _, a := range scored {
+		k := config.ModelKey(a.ProviderInstanceID, a.Model)
+		m := modelLookup[k]
+		tier := m.Profile.Tier
+		if tier != "S" && tier != "A" && tier != "B" {
+			continue
+		}
+		list := byTier[tier]
+		if len(list) >= 2 {
+			continue
+		}
+		famKey := m.ProviderInstanceID + ":" + m.Profile.Family
+		if len(list) == 1 && seenFamilyPerTier[tier][famKey] {
+			continue
+		}
+		byTier[tier] = append(list, TierRep{a, tier, m.Profile.BestFor, m.Profile.AvoidFor, m.QuotaFiveHourPct, m.QuotaWeeklyPct})
+		seenFamilyPerTier[tier][famKey] = true
+		seenKey[k] = true
+	}
+
+	// Second pass: fill up to 2 per tier even if same family when no other family is available
+	for _, a := range scored {
+		k := config.ModelKey(a.ProviderInstanceID, a.Model)
+		if seenKey[k] {
+			continue
+		}
+		m := modelLookup[k]
+		tier := m.Profile.Tier
+		if tier != "S" && tier != "A" && tier != "B" {
+			continue
+		}
+		if len(byTier[tier]) >= 2 {
+			continue
+		}
+		byTier[tier] = append(byTier[tier], TierRep{a, tier, m.Profile.BestFor, m.Profile.AvoidFor, m.QuotaFiveHourPct, m.QuotaWeeklyPct})
+		seenKey[k] = true
+	}
+
+	out := make([]TierRep, 0, 6)
+	for _, tier := range []string{"S", "A", "B"} {
+		out = append(out, byTier[tier]...)
+	}
+	return out
 }
 
 func desiredTier(cfg *config.Config, role *config.RoleDef, complexity string) string {

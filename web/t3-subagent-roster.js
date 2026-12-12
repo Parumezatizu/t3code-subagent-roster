@@ -193,27 +193,50 @@
       box-shadow: 0 0 0 1.5px var(--bg);
     }
 
-    /* Settings page subtle entry button */
-    #t3sr .t3sr-settings-entry {
+    /* Settings page control bar (accessible from bottom-left gear -> /settings/*) */
+    #t3sr .t3sr-settings-bar {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      height: 28px;
-      padding: 0 10px;
-      border-radius: 7px;
+      gap: 8px;
+      height: 32px;
+      padding: 0 6px 0 10px;
+      border-radius: 8px;
       border: 1px solid var(--line);
       background: var(--bg);
       color: var(--fg1);
       font: inherit;
       font-size: 11.5px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.10);
+    }
+    #t3sr .t3sr-settings-bar-lbl {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 500;
+      color: var(--fg1);
+      white-space: nowrap;
+    }
+    #t3sr .t3sr-settings-bar-sep {
+      width: 1px;
+      height: 14px;
+      background: var(--line);
+    }
+    #t3sr .t3sr-settings-bar-btn {
+      height: 22px;
+      padding: 0 8px;
+      border: none;
+      border-radius: 5px;
+      background: var(--ctrl);
+      color: var(--fg2);
+      font: inherit;
+      font-size: 11px;
       font-weight: 500;
       cursor: pointer;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-      transition: background-color 0.12s ease, border-color 0.12s ease;
+      transition: background-color 0.12s ease, color 0.12s ease;
     }
-    #t3sr .t3sr-settings-entry:hover {
-      background: var(--hover);
-      border-color: var(--line-strong);
+    #t3sr .t3sr-settings-bar-btn:hover {
+      background: var(--ctrl-hover);
+      color: var(--fg1);
     }
 
     /* Popover & Dialog surfaces */
@@ -289,7 +312,7 @@
     }
     #t3sr .t3sr-seg {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 2px;
       padding: 2px;
       border-radius: 7px;
@@ -359,8 +382,17 @@
       font-size: 11px;
       flex: none;
     }
+    #t3sr .t3sr-qrole-pool {
+      margin-top: 4px;
+      padding-left: 34px;
+      font-size: 10.5px;
+      color: var(--fg3);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
     #t3sr .t3sr-qrole-ctl {
-      margin-top: 6px;
+      margin-top: 5px;
       padding-left: 34px;
     }
 
@@ -876,9 +908,17 @@
   const trigger = iconBtn("サブエージェント設定", ICON_ROSTER, () => setQuick(quick.hidden), "t3sr-trigger");
   trigger.setAttribute("aria-haspopup", "dialog");
 
-  const pill = el("button", { type: "button", className: "t3sr-settings-entry", onclick: openSettings },
-    span("", ""), "サブエージェント");
-  pill.firstChild.innerHTML = ICON_SETTINGS;
+  const pill = box("t3sr-settings-bar");
+  function renderSettingsBar() {
+    const enabled = pluginEnabled();
+    const lbl = span("t3sr-settings-bar-lbl", span("", ""), "サブエージェント");
+    lbl.firstChild.innerHTML = ICON_SETTINGS;
+    const toggleEl = state
+      ? sw(enabled ? "ON" : "OFF", enabled, v => save("quick", { enabled: v }), !online, true)
+      : span("t3sr-muted", "…");
+    const openBtn = el("button", { type: "button", className: "t3sr-settings-bar-btn", onclick: openSettings }, "詳細設定");
+    pill.replaceChildren(lbl, span("t3sr-settings-bar-sep"), toggleEl, openBtn);
+  }
 
   const quick = box("t3sr-panel t3sr-quick");
   const banner = box("t3sr-panel t3sr-banner");
@@ -944,6 +984,7 @@
       online = !!live?.config;
       state = online ? live : snapshot?.config ? snapshot : state;
       if (!quick.hidden) renderQuick();
+      if (!pill.hidden) renderSettingsBar();
       if (dialog.open && !dirty && (!draft || dialog.dataset.online !== String(online))) renderSettings(true);
       schedule();
     } finally {
@@ -963,6 +1004,7 @@
       dirty = false;
       if (dialog.open) renderSettings(true);
       if (!quick.hidden) renderQuick();
+      if (!pill.hidden) renderSettingsBar();
       schedule();
     } catch (error) {
       if (!quick.hidden) renderQuick();
@@ -1009,13 +1051,9 @@
   }
 
   function renderQuick() {
-    const enabled = pluginEnabled();
     const head = box("t3sr-qhead",
       span("t3sr-qtitle", "サブエージェント"),
-      box("t3sr-row",
-        state ? sw("", enabled, v => save("quick", { enabled: v }), !online, true) : null,
-        iconBtn("閉じる", ICON_CLOSE, () => setQuick(false))
-      )
+      iconBtn("閉じる", ICON_CLOSE, () => setQuick(false))
     );
     if (!state) {
       quick.replaceChildren(head, box("t3sr-qlist",
@@ -1023,10 +1061,6 @@
       return;
     }
     const scroll = box("t3sr-quick-scroll");
-    if (!enabled) {
-      scroll.append(box("t3sr-qlist", box("t3sr-qrole",
-        span("t3sr-muted", "プラグインは無効です。モデル非表示・自動ルーティング・残量ガードは停止しています。"))));
-    }
     for (const a of alerts()) {
       scroll.append(box("t3sr-warn", (a.label || a.pool) + "  " + windows(a)));
     }
@@ -1035,25 +1069,30 @@
     }
 
     const controls = box("");
-    controls.inert = !online || !enabled;
-    if (!enabled) controls.style.opacity = "0.45";
+    controls.inert = !online;
     const patch = data => save("quick", data);
 
-    const seg = box("t3sr-seg", ...["Auto", "Eco", "Swarm", "Off"].map(name => {
-      const gm = name.toLowerCase();
-      return el("button", {
+    const isOff = state.config.globalMode === "off";
+    const seg = box("t3sr-seg",
+      el("button", {
         type: "button",
-        className: state.config.globalMode === gm ? "is-active" : "",
-        onclick: () => patch({ globalMode: gm })
-      }, name);
-    }));
+        className: !isOff ? "is-active" : "",
+        onclick: () => patch({ globalMode: "auto" })
+      }, "Auto（自動）"),
+      el("button", {
+        type: "button",
+        className: isOff ? "is-active" : "",
+        onclick: () => patch({ globalMode: "off" })
+      }, "Off（停止）")
+    );
     controls.append(box("t3sr-seg-wrap", seg));
 
     const qlist = box("t3sr-qlist");
-    const isOff = state.config.globalMode === "off";
     for (const r of state.config.roles.filter(r => r.showInQuick)) {
       const result = state.resolved?.[r.id];
-      const options = [["", "Auto（おまかせ）"], ...choices(r)];
+      const pool = result?.candidatePool || result?.tierRepresentatives || [];
+      const isFlex = r.selectionMode === "auto";
+      const options = [["", "Auto（候補プールから柔軟選択）"], ...choices(r)];
       if (r.selectionMode === "priority") options.unshift(["priority", "優先順位"]);
       const selVal = r.selectionMode === "pinned" ? key(r.pinned) : r.selectionMode === "priority" ? "priority" : "";
       const sel = selectField("", selVal, options, k => patch(
@@ -1063,11 +1102,31 @@
       ), true);
       sel.setAttribute("aria-label", r.name + " のモデル");
 
+      let metaEl;
+      if (isOff || !r.enabled || !result?.target) {
+        metaEl = span("t3sr-qrole-meta", span("t3sr-pct", isOff || !r.enabled ? "停止" : "候補なし"));
+      } else if (isFlex && pool.length > 1) {
+        const extra = Math.max(0, (result.eligibleCount || pool.length) - 1);
+        metaEl = span("t3sr-qrole-meta",
+          tierBadge(result.tier),
+          span("t3sr-mname", result.target.modelName || result.target.model),
+          span("t3sr-pct", "+" + extra + "候補")
+        );
+        metaEl.title = pool.map(c => `[${c.tier}] ${c.modelName} (${pct(c.quotaRemainingPct)})`).join("\n");
+      } else {
+        metaEl = modelMeta(result.target, result);
+      }
+
+      const poolPreview = (!isOff && r.enabled && isFlex && pool.length > 1)
+        ? box("t3sr-qrole-pool", "候補: " + pool.slice(0, 3).map(c => c.modelName).join(" / ") + (pool.length > 3 ? " …" : ""))
+        : null;
+
       qlist.append(box("t3sr-qrole" + (isOff || !r.enabled ? " is-dim" : ""),
         box("t3sr-qrole-top",
           sw(r.name, r.enabled, roleEnabled => patch({ roleId: r.id, roleEnabled }), false, true),
-          modelMeta(isOff || !r.enabled ? null : result?.target, result)
+          metaEl
         ),
+        poolPreview,
         box("t3sr-qrole-ctl", sel)
       ));
     }
@@ -1456,13 +1515,17 @@
             : cached?.[r.id];
           if (!result) throw Error();
           const card = box("t3sr-prev-card",
-            box("t3sr-between", span("t3sr-sec-title", r.name), modelMeta(result.target, result)),
+            box("t3sr-between",
+              span("t3sr-sec-title", r.name + (result.eligibleCount ? `（許可 ${result.eligibleCount} モデル）` : "")),
+              modelMeta(result.target, result)
+            ),
             span("t3sr-muted", result.target ? result.reason : (result.reason || "候補なし"))
           );
-          for (const alt of result.tierRepresentatives || result.alternatives || []) {
-            if (key(alt) !== key(result.target) && (!alt.tier || alt.tier !== result.tier)) {
+          const poolList = result.candidatePool || result.tierRepresentatives || result.alternatives || [];
+          for (const alt of poolList) {
+            if (key(alt) !== key(result.target)) {
               card.append(box("t3sr-prev-alt",
-                span("t3sr-muted", "別Tier"),
+                span("t3sr-muted", "候補"),
                 modelMeta(alt),
                 alt.bestFor ? span("t3sr-muted", "· " + alt.bestFor) : null
               ));
@@ -1688,8 +1751,12 @@
     const w = v?.width || innerWidth, h = v?.height || innerHeight;
 
     const settings = /^\/settings(?:\/|$)/.test(location.pathname);
+    const wasHidden = pill.hidden;
     pill.hidden = !settings;
-    if (settings) Object.assign(pill.style, { top: px(y + 10), left: px(x + w - pill.offsetWidth - 14) });
+    if (settings) {
+      if (wasHidden || !pill.childElementCount) renderSettingsBar();
+      Object.assign(pill.style, { top: px(y + 10), left: px(x + w - pill.offsetWidth - 14) });
+    }
 
     if (dialog.open) {
       const width = Math.min(780, w - 24);
@@ -1700,7 +1767,8 @@
       });
     }
 
-    const next = settings ? null : [...document.querySelectorAll('[data-chat-provider-model-picker="true"]')]
+    const enabled = pluginEnabled();
+    const next = (settings || !enabled) ? null : [...document.querySelectorAll('[data-chat-provider-model-picker="true"]')]
       .filter(b => visible(b) && !b.closest('[role="dialog"],[data-slot="dialog-popup"]')).at(-1);
     if (next !== anchor) {
       anchor?.removeAttribute("data-t3-roster-pad");
@@ -1714,7 +1782,7 @@
     const top = r?.top + (r?.height - 28) / 2;
     const hit = rect && document.elementFromPoint(rect.left + Math.min(12, rect.width / 2), rect.top + rect.height / 2);
 
-    trigger.hidden = !rect || !hit || (!anchor.contains(hit) && !hit.contains(anchor)) ||
+    trigger.hidden = !enabled || !rect || !hit || (!anchor.contains(hit) && !hit.contains(anchor)) ||
       left < x || top < y || left + 28 > x + w || top + 28 > y + h || dialog.open;
     if (trigger.hidden) {
       if (!quick.hidden) setQuick(false);
@@ -1722,11 +1790,10 @@
       return;
     }
 
-    const enabled = pluginEnabled();
     const mode = state?.config?.globalMode || "off";
-    trigger.classList.toggle("is-off", !enabled || mode === "off");
-    trigger.classList.toggle("is-alert", enabled && !!alerts().length);
-    trigger.title = enabled ? "サブエージェント設定（" + mode + "）" : "サブエージェント設定（無効）";
+    trigger.classList.toggle("is-off", mode === "off");
+    trigger.classList.toggle("is-alert", !!alerts().length);
+    trigger.title = "サブエージェント設定（" + (mode === "off" ? "停止" : "Auto") + "）";
     trigger.setAttribute("aria-label", trigger.title);
     Object.assign(trigger.style, { left: px(left), top: px(top) });
 

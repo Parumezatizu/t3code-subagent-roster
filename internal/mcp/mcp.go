@@ -160,7 +160,7 @@ func toolDefinitions() []map[string]any {
 		},
 		{
 			"name":        "roster_resolve",
-			"description": "Resolve the optimal delegate_task target (providerInstanceId, model, options, isolation, readOnly, guidance) for a given subagent role based on user visibility/subagent/role gates, auto-routing policy, cross-family preference, and live quota remaining.",
+			"description": "Resolve delegate_task model guidance for a subagent role. In Auto mode (selectionFreedom='flexible_pool'), returns both the top recommended target AND a diverse multi-tier candidatePool (with bestFor/avoidFor cards & live quota) so you can flexibly pick or fall back across candidates based on task needs and parallel load.",
 			"inputSchema": map[string]any{
 				"type": "object",
 				"properties": map[string]any{
