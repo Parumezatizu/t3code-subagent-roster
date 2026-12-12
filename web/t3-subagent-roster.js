@@ -21,7 +21,7 @@
   const ICON_CLOSE = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
   const ICON_ARROW = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8h9M8.5 4l4 4-4 4"/></svg>';
   const ICON_ROSTER = '<svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="4.2" r="2.3"/><path d="M10 6.8v3.1M4.6 13.1v-1.7a1.5 1.5 0 0 1 1.5-1.5h7.8a1.5 1.5 0 0 1 1.5 1.5v1.7"/><circle cx="4.6" cy="15.8" r="2.1"/><circle cx="15.4" cy="15.8" r="2.1"/></svg>';
-  const ICON_SETTINGS = '<svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="4.2" r="2.3"/><path d="M10 6.8v3.1M4.6 13.1v-1.7a1.5 1.5 0 0 1 1.5-1.5h7.8a1.5 1.5 0 0 1 1.5 1.5v1.7"/><circle cx="4.6" cy="15.8" r="2.1"/><circle cx="15.4" cy="15.8" r="2.1"/></svg>';
+  const ICON_PLUG = '<svg class="size-4 shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg>';
 
   const btn = (text, onclick, variant = "") => el("button", {
     type: "button",
@@ -150,7 +150,81 @@
       color-scheme: dark;
     }
     #t3sr * { box-sizing: border-box; min-width: 0; }
-    #t3sr > * { position: fixed; z-index: 45; }
+    #t3sr > * { position: fixed; z-index: 45; pointer-events: auto; }
+
+    /* Native embedded Plugins tab pane inside T3 Settings AppRouteModal */
+    #t3sr .t3sr-embed {
+      z-index: 2147483000;
+      background: var(--background, var(--bg));
+      color: var(--fg1);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      pointer-events: auto;
+    }
+    #t3sr .t3sr-embed-scroll {
+      flex: 1;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: 24px 32px 40px;
+    }
+    #t3sr .t3sr-embed-inner {
+      max-width: 760px;
+      margin: 0 auto;
+    }
+    #t3sr .t3sr-embed-h1 {
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      margin: 0 0 4px;
+      color: var(--fg1);
+    }
+    #t3sr .t3sr-embed-sub {
+      font-size: 12px;
+      color: var(--fg2);
+      margin: 0 0 18px;
+    }
+    #t3sr .t3sr-plugin-card {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--surface);
+      padding: 12px 14px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    #t3sr .t3sr-plugin-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    #t3sr .t3sr-plugin-row + .t3sr-plugin-row {
+      padding-top: 10px;
+      border-top: 1px solid var(--line);
+    }
+    #t3sr .t3sr-plugin-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--fg1);
+    }
+    #t3sr .t3sr-plugin-desc {
+      font-size: 11.5px;
+      color: var(--fg2);
+      margin-top: 2px;
+    }
+    [data-t3sr-nav-tab="1"] {
+      width: 100%;
+      border: none;
+      background: transparent;
+      text-align: left;
+      cursor: pointer;
+    }
+    [data-t3sr-nav-tab="1"][aria-current="page"] {
+      background: var(--accent, rgba(128, 128, 128, 0.14));
+      color: var(--foreground, inherit);
+    }
 
     /* Composer trigger: matches t3code-quota-plugin 28x28 ghost button */
     #t3sr .t3sr-trigger {
@@ -193,54 +267,6 @@
       box-shadow: 0 0 0 1.5px var(--bg);
     }
 
-    /* Settings page control bar (rendered above T3's z-50 AppRouteModal) */
-    #t3sr .t3sr-settings-bar {
-      z-index: 2147483000;
-      pointer-events: auto;
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      height: 32px;
-      padding: 0 6px 0 10px;
-      border-radius: 8px;
-      border: 1px solid var(--line);
-      background: var(--bg);
-      color: var(--fg1);
-      font: inherit;
-      font-size: 11.5px;
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);
-    }
-    #t3sr .t3sr-settings-bar-lbl {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-weight: 500;
-      color: var(--fg1);
-      white-space: nowrap;
-    }
-    #t3sr .t3sr-settings-bar-sep {
-      width: 1px;
-      height: 14px;
-      background: var(--line);
-    }
-    #t3sr .t3sr-settings-bar-btn {
-      height: 22px;
-      padding: 0 8px;
-      border: none;
-      border-radius: 5px;
-      background: var(--ctrl);
-      color: var(--fg2);
-      font: inherit;
-      font-size: 11px;
-      font-weight: 500;
-      cursor: pointer;
-      transition: background-color 0.12s ease, color 0.12s ease;
-    }
-    #t3sr .t3sr-settings-bar-btn:hover {
-      background: var(--ctrl-hover);
-      color: var(--fg1);
-    }
-
     /* Popover & Dialog surfaces */
     #t3sr .t3sr-panel {
       background: var(--bg);
@@ -251,6 +277,7 @@
       overflow: hidden;
       display: flex;
       flex-direction: column;
+      pointer-events: auto;
     }
     #t3sr .t3sr-quick {
       z-index: 2147483001;
@@ -654,6 +681,8 @@
 
     /* Full Settings Dialog */
     #t3sr dialog.t3sr-panel {
+      z-index: 2147483001;
+      pointer-events: auto;
       margin: 0;
       inset: auto;
       max-width: none;
@@ -910,17 +939,11 @@
   const trigger = iconBtn("サブエージェント設定", ICON_ROSTER, () => setQuick(quick.hidden), "t3sr-trigger");
   trigger.setAttribute("aria-haspopup", "dialog");
 
-  const pill = box("t3sr-settings-bar");
-  function renderSettingsBar() {
-    const enabled = pluginEnabled();
-    const lbl = span("t3sr-settings-bar-lbl", span("", ""), "サブエージェント");
-    lbl.firstChild.innerHTML = ICON_SETTINGS;
-    const toggleEl = state
-      ? sw(enabled ? "ON" : "OFF", enabled, v => save("quick", { enabled: v }), !online, true)
-      : span("t3sr-muted", "…");
-    const openBtn = el("button", { type: "button", className: "t3sr-settings-bar-btn", onclick: openSettings }, "詳細設定");
-    pill.replaceChildren(lbl, span("t3sr-settings-bar-sep"), toggleEl, openBtn);
-  }
+  const embed = box("t3sr-embed");
+  const embedScroll = box("t3sr-embed-scroll");
+  const embedInner = box("t3sr-embed-inner");
+  embedScroll.append(embedInner);
+  embed.append(embedScroll);
 
   const quick = box("t3sr-panel t3sr-quick");
   const banner = box("t3sr-panel t3sr-banner");
@@ -930,11 +953,12 @@
   quick.setAttribute("role", "dialog");
   notice.setAttribute("role", "status");
   for (const node of [quick, dialog]) node.setAttribute("aria-label", "サブエージェント設定");
-  for (const node of [trigger, pill, quick, banner, notice]) node.hidden = true;
-  root.append(trigger, pill, quick, banner, dialog, notice);
+  for (const node of [trigger, embed, quick, banner, notice]) node.hidden = true;
+  root.append(trigger, embed, quick, banner, dialog, notice);
 
   let state, base, online = false, loading = false, saving = false, revision = 0;
   let anchor, tab = 0, draft, originalConfig, dirty = false, search = "", onlySubagent = false, previewId = 0, noticeTimer;
+  let pluginTabActive = false, navTabBtn = null, navBound = null;
 
   const providers = () => state?.catalog?.providers || [];
   const models = () => providers().flatMap(p => p.models || []);
@@ -954,7 +978,8 @@
   }
 
   function message(text) {
-    const node = dialog.open ? dialog.querySelector(".t3sr-status") : notice;
+    const node = pluginTabActive ? embedInner.querySelector(".t3sr-status")
+      : dialog.open ? dialog.querySelector(".t3sr-status") : notice;
     if (!node) return;
     node.hidden = false;
     node.textContent = text;
@@ -986,8 +1011,7 @@
       online = !!live?.config;
       state = online ? live : snapshot?.config ? snapshot : state;
       if (!quick.hidden) renderQuick();
-      if (!pill.hidden) renderSettingsBar();
-      if (dialog.open && !dirty && (!draft || dialog.dataset.online !== String(online))) renderSettings(true);
+      if ((dialog.open || pluginTabActive) && !dirty && (!draft || dialog.dataset.online !== String(online))) renderSettings(true);
       schedule();
     } finally {
       loading = false;
@@ -1004,13 +1028,12 @@
       if (!next?.config) throw Error("設定の応答が不正です");
       state = next;
       dirty = false;
-      if (dialog.open) renderSettings(true);
+      if (dialog.open || pluginTabActive) renderSettings(true);
       if (!quick.hidden) renderQuick();
-      if (!pill.hidden) renderSettingsBar();
       schedule();
     } catch (error) {
       if (!quick.hidden) renderQuick();
-      if (dialog.open && !dirty) renderSettings(true);
+      if ((dialog.open || pluginTabActive) && !dirty) renderSettings(true);
       message("保存できませんでした: " + error.message);
     } finally {
       saving = body.inert = quick.inert = false;
@@ -1157,6 +1180,9 @@
   function closeSettings() {
     dirty = false;
     resetArmed = false;
+    pluginTabActive = false;
+    embed.hidden = true;
+    if (navTabBtn) navTabBtn.removeAttribute("aria-current");
     if (dialog.open) {
       try { dialog.close(); } catch {}
     }
@@ -1164,11 +1190,28 @@
     schedule();
   }
 
+  function openPluginTab() {
+    setQuick(false);
+    if (dialog.open) { try { dialog.close(); } catch {} }
+    pluginTabActive = true;
+    dirty = false;
+    resetArmed = false;
+    if (navTabBtn) navTabBtn.setAttribute("aria-current", "page");
+    renderSettings();
+    schedule();
+  }
+
   function openSettings() {
     setQuick(false);
+    // If T3 Settings modal is already open, switch to the native Plugins tab instead of stacking modals
+    if (document.querySelector('[data-slot="dialog-popup"][data-app-modal]') && document.querySelector("[data-settings-page-scroll]")) {
+      openPluginTab();
+      return;
+    }
     tab = 0;
     dirty = false;
     resetArmed = false;
+    pluginTabActive = false;
     renderSettings();
     if (!dialog.open) {
       try { dialog.showModal(); } catch { dialog.setAttribute("open", ""); }
@@ -1179,7 +1222,7 @@
     e.preventDefault();
     closeSettings();
   });
-  dialog.addEventListener("pointerdown", e => {
+  dialog.addEventListener("click", e => {
     if (e.target !== dialog) return;
     const r = dialog.getBoundingClientRect();
     if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) {
@@ -1189,37 +1232,69 @@
   dialog.onclose = () => { dirty = false; resetArmed = false; schedule(); };
 
   function renderSettings(keep = false) {
-    const scroll = keep ? body.scrollTop : 0;
+    const scrollTarget = pluginTabActive ? embedScroll : body;
+    const scroll = keep ? scrollTarget.scrollTop : 0;
     dialog.dataset.online = String(online);
     originalConfig = state && JSON.stringify(state.config);
     draft = originalConfig && JSON.parse(originalConfig);
     const enabled = pluginEnabled();
-
     const status = el("output", { className: "t3sr-status", hidden: true });
-    const header = box("t3sr-dhead",
-      box("t3sr-dhead-top",
-        box("t3sr-row",
-          span("t3sr-dtitle", "サブエージェント設定"),
-          draft ? sw(enabled ? "有効" : "無効", enabled, v => save("quick", { enabled: v }), !online, true) : null
-        ),
-        status,
-        iconBtn("閉じる", ICON_CLOSE, closeSettings)
-      ),
-      box("t3sr-tabs", ...tabs.map((name, i) => el("button", {
-        type: "button",
-        className: "t3sr-tab" + (tab === i ? " is-active" : ""),
-        onclick: () => { if (i !== tab) { tab = i; dirty = false; resetArmed = false; renderSettings(); } }
-      }, name)))
-    );
 
-    dialog.replaceChildren(header, body);
+    const tabBar = box("t3sr-tabs", ...tabs.map((name, i) => el("button", {
+      type: "button",
+      className: "t3sr-tab" + (tab === i ? " is-active" : ""),
+      onclick: () => { if (i !== tab) { tab = i; dirty = false; resetArmed = false; renderSettings(); } }
+    }, name)));
+
     body.replaceChildren();
+    body.style.padding = pluginTabActive ? "14px 0 0" : "";
+    body.style.overflow = pluginTabActive ? "visible" : "";
+
+    if (pluginTabActive) {
+      const hasQuota = !!state?.catalog?.quotaOk || !!document.querySelector("#t3-dsh-quota-layer");
+      const pluginCard = box("t3sr-plugin-card",
+        box("t3sr-plugin-row",
+          box("",
+            box("t3sr-plugin-name", "Subagent Roster"),
+            box("t3sr-plugin-desc", "サブエージェントの役割定義・モデル 3 段階ゲート・自動ルーティング・残量切り上げガード")
+          ),
+          draft ? sw(enabled ? "有効" : "無効", enabled, v => save("quick", { enabled: v }), !online) : span("t3sr-muted", "…")
+        ),
+        hasQuota ? box("t3sr-plugin-row",
+          box("",
+            box("t3sr-plugin-name", "Quota Plugin"),
+            box("t3sr-plugin-desc", "サブスクリプション利用枠モニター（t3code-quota-plugin）")
+          ),
+          span("t3sr-muted", "連携中")
+        ) : null
+      );
+      const topRow = box("t3sr-between",
+        box("", el("h1", { className: "t3sr-embed-h1" }, "プラグイン"),
+          el("p", { className: "t3sr-embed-sub" }, "拡張プラグインの有効/無効と詳細設定を管理します。")),
+        status
+      );
+      embedInner.replaceChildren(topRow, pluginCard, tabBar, body);
+    } else {
+      const header = box("t3sr-dhead",
+        box("t3sr-dhead-top",
+          box("t3sr-row",
+            span("t3sr-dtitle", "サブエージェント設定"),
+            draft ? sw(enabled ? "有効" : "無効", enabled, v => save("quick", { enabled: v }), !online, true) : null
+          ),
+          status,
+          iconBtn("閉じる", ICON_CLOSE, closeSettings)
+        ),
+        tabBar
+      );
+      dialog.replaceChildren(header, body);
+    }
+
     if (!draft) {
       body.append(box("t3sr-row", span("t3sr-muted", "設定を取得できません。"), btn("再試行", refresh)));
       return;
     }
     if (!enabled) {
-      body.append(box("t3sr-warn", "現在プラグインは無効です。モデル非表示・自動ルーティング・残量ガードは停止しています（右上のスイッチで再開できます）。"));
+      body.append(box("t3sr-warn", "Subagent Roster は無効です。モデル非表示・自動ルーティング・残量ガードは停止しています。"));
     }
     if (!online) body.append(box("t3sr-warn", "API に接続できないため読み取り専用です。"));
 
@@ -1236,7 +1311,7 @@
         if (input.dataset.offline !== "ok") input.disabled = true;
       }
     }
-    body.scrollTop = scroll;
+    scrollTarget.scrollTop = scroll;
   }
 
   function modelTab() {
@@ -1740,6 +1815,79 @@
   }
   const px = n => Math.round(n) + "px";
 
+  function syncSettingsNav(settingsModal, settingsScroll) {
+    if (!settingsModal || !settingsScroll) {
+      if (pluginTabActive) {
+        pluginTabActive = false;
+        embed.hidden = true;
+      }
+      if (navTabBtn?.isConnected) {
+        (navTabBtn.closest('[data-t3sr-nav-wrap="1"]') || navTabBtn).remove();
+      }
+      navTabBtn = null;
+      navBound = null;
+      return;
+    }
+
+    const nav = settingsModal.querySelector('nav[role="navigation"]');
+    if (nav) {
+      if (navBound !== nav) {
+        navBound = nav;
+        nav.addEventListener("click", e => {
+          if (pluginTabActive && !e.target.closest('[data-t3sr-nav-tab="1"]')) {
+            pluginTabActive = false;
+            embed.hidden = true;
+            if (navTabBtn) navTabBtn.removeAttribute("aria-current");
+          }
+        }, true);
+      }
+      if (!nav.querySelector('[data-t3sr-nav-tab="1"]')) {
+        const sample = [...nav.querySelectorAll('a[href*="/settings/"], button')].find(n => !n.dataset.t3srNavTab && n.getAttribute("aria-current") !== "page")
+          || nav.querySelector('a[href*="/settings/"]');
+        const b = document.createElement("button");
+        b.type = "button";
+        b.dataset.t3srNavTab = "1";
+        b.className = sample ? sample.className : "flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-sm text-muted-foreground hover:bg-accent hover:text-foreground";
+        b.innerHTML = ICON_PLUG + "<span>プラグイン</span>";
+        b.addEventListener("click", e => {
+          e.preventDefault();
+          e.stopPropagation();
+          openPluginTab();
+        });
+        // Append into the same list container as the last nav item so layout/spacing matches natively
+        const targetParent = sample?.parentElement?.tagName === "LI"
+          ? sample.parentElement.parentElement
+          : (sample?.parentElement || nav);
+        if (sample?.parentElement?.tagName === "LI") {
+          const li = document.createElement("li");
+          li.dataset.t3srNavWrap = "1";
+          li.append(b);
+          targetParent.append(li);
+        } else {
+          targetParent.append(b);
+        }
+        navTabBtn = b;
+      }
+      if (navTabBtn) {
+        if (pluginTabActive) navTabBtn.setAttribute("aria-current", "page");
+        else navTabBtn.removeAttribute("aria-current");
+      }
+    }
+
+    embed.hidden = !pluginTabActive;
+    if (pluginTabActive) {
+      const sr = settingsScroll.getBoundingClientRect();
+      if (sr.width > 40 && sr.height > 40) {
+        Object.assign(embed.style, {
+          left: px(sr.left),
+          top: px(sr.top),
+          width: px(sr.width),
+          height: px(sr.height)
+        });
+      }
+    }
+  }
+
   function sync() {
     // Prevent Base UI AppRouteModal from making our sibling portal inert/unclickable
     if (root.inert) root.inert = false;
@@ -1758,22 +1906,9 @@
     const w = v?.width || innerWidth, h = v?.height || innerHeight;
 
     const settingsModal = document.querySelector('[data-slot="dialog-popup"][data-app-modal]');
-    const settingsScroll = document.querySelector("[data-settings-page-scroll]");
-    const settings = /^\/settings(?:\/|$)/.test(location.pathname)
-      || /#\/settings(?:\/|$)/.test(location.hash)
-      || !!settingsScroll
-      || (!!settingsModal && /設定|settings/i.test(settingsModal.getAttribute("aria-label") || ""));
-    const wasHidden = pill.hidden;
-    pill.hidden = !settings || dialog.open;
-    if (!pill.hidden) {
-      if (wasHidden || !pill.childElementCount) renderSettingsBar();
-      const boxRect = settingsModal ? settingsModal.getBoundingClientRect() : null;
-      const barW = pill.offsetWidth || 210;
-      const topPos = boxRect ? Math.max(y + 8, boxRect.top + 10) : (y + 10);
-      const rightEdge = boxRect ? (boxRect.right - 52) : (x + w - 14);
-      const leftPos = Math.max(x + 10, Math.min(rightEdge - barW, x + w - barW - 10));
-      Object.assign(pill.style, { top: px(topPos), left: px(leftPos) });
-    }
+    const settingsScroll = settingsModal?.querySelector("[data-settings-page-scroll]") || document.querySelector("[data-settings-page-scroll]");
+    syncSettingsNav(settingsModal, settingsScroll);
+    const settings = !!settingsModal || !!settingsScroll || /^\/settings(?:\/|$)/.test(location.pathname);
 
     if (dialog.open) {
       const width = Math.min(780, w - 24);
@@ -1835,7 +1970,7 @@
     document.head.append(style);
     document.body.append(root);
     new MutationObserver(records => {
-      if (records.some(m => !root.contains(m.target))) schedule();
+      if (records.some(m => !root.contains(m.target) && !(m.target instanceof Element && m.target.closest('[data-t3sr-nav-wrap="1"],[data-t3sr-nav-tab="1"]')))) schedule();
     }).observe(document.documentElement, {
       subtree: true, childList: true, characterData: true,
       attributes: true,
