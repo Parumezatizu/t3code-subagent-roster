@@ -33,10 +33,22 @@ func TestAPI(t *testing.T) {
 	if err := json.Unmarshal([]byte(call("GET", "/api/state?refresh=1&complexity=heavy", "", 200)), &state); err != nil {
 		t.Fatal(err)
 	}
-	for _, key := range []string{"version", "apiPort", "updatedAt", "config", "catalog", "resolved", "resolvedByComplexity", "hiddenModels", "windDown"} {
+	for _, key := range []string{"version", "apiPort", "updatedAt", "config", "catalog", "resolved", "resolvedByComplexity", "hiddenModels", "windDown", "subagents"} {
 		if state[key] == nil {
 			t.Error(key)
 		}
+	}
+	var subs map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(call("GET", "/api/subagents", "", 200)), &subs); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"items", "runningCount", "totalCount", "updatedAt"} {
+		if subs[key] == nil {
+			t.Error("subagents missing", key)
+		}
+	}
+	if err := json.Unmarshal([]byte(call("GET", "/api/subagents?refresh=1", "", 200)), &subs); err != nil {
+		t.Fatal(err)
 	}
 	call("PATCH", "/api/model-card", `{"providerInstanceId":"p","model":"m","tier":"S","bestFor":"audit"}`, 200)
 	if store.Get().ModelCardOverrides["p::m"].BestFor != "audit" {

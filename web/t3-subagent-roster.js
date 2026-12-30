@@ -20,6 +20,8 @@
   };
   const ICON_CLOSE = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
   const ICON_ARROW = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8h9M8.5 4l4 4-4 4"/></svg>';
+  const ICON_REFRESH = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9L13.5 5.5"/><path d="M13.5 2.5v3h-3"/></svg>';
+  const ICON_ACTIVITY = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="3.5" r="1.8"/><path d="M8 5.3v2.5M3.8 10.6V9.2a1.4 1.4 0 0 1 1.4-1.4h5.6a1.4 1.4 0 0 1 1.4 1.4v1.4"/><circle cx="3.8" cy="12.5" r="1.7"/><circle cx="12.2" cy="12.5" r="1.7"/></svg>';
   const ICON_ROSTER = '<svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="4.2" r="2.3"/><path d="M10 6.8v3.1M4.6 13.1v-1.7a1.5 1.5 0 0 1 1.5-1.5h7.8a1.5 1.5 0 0 1 1.5 1.5v1.7"/><circle cx="4.6" cy="15.8" r="2.1"/><circle cx="15.4" cy="15.8" r="2.1"/></svg>';
   const ICON_PLUG = '<svg class="size-4 shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg>';
 
@@ -955,6 +957,281 @@
       padding-top: 12px;
       border-top: 1px solid var(--line);
     }
+
+    /* Subagents Panel (right slide-over drawer) & subtle edge badge */
+    #t3sr .t3sr-sa-badge {
+      z-index: 2147482999;
+      right: 12px;
+      bottom: 64px;
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid var(--line-strong);
+      background: var(--bg);
+      color: var(--fg2);
+      box-shadow: var(--shadow);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font: inherit;
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+    }
+    #t3sr .t3sr-sa-badge:hover,
+    #t3sr .t3sr-sa-badge[aria-expanded="true"] {
+      background: var(--surface);
+      color: var(--fg1);
+      border-color: var(--fg2);
+    }
+    #t3sr .t3sr-sa-badge.is-running {
+      color: var(--fg1);
+      border-color: rgba(16, 185, 129, 0.45);
+    }
+    #t3sr .t3sr-sa-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #10b981;
+      flex: none;
+      animation: t3sr-pulse 1.5s ease-in-out infinite;
+    }
+    @keyframes t3sr-pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+    #t3sr .t3sr-sa-backdrop {
+      inset: 0;
+      background: rgba(0,0,0,.38);
+      z-index: 2147483000;
+      touch-action: none;
+    }
+    #t3sr .t3sr-sa-drawer {
+      height: 100dvh;
+      box-sizing: border-box;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+      z-index: 2147483001;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: min(390px, 100vw);
+      border-radius: 0;
+      border-top: none;
+      border-right: none;
+      border-bottom: none;
+      border-left: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+      box-shadow: -8px 0 32px rgba(0, 0, 0, 0.18);
+    }
+    #t3sr.dark .t3sr-sa-drawer {
+      box-shadow: -10px 0 36px rgba(0, 0, 0, 0.52);
+    }
+    #t3sr .t3sr-sa-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 12px 12px 10px 14px;
+      border-bottom: 1px solid var(--line);
+      flex: none;
+    }
+    #t3sr .t3sr-sa-filters {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--line);
+      flex: none;
+      overflow-x: auto;
+    }
+    #t3sr .t3sr-sa-filter {
+      height: 24px;
+      padding: 0 9px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: transparent;
+      color: var(--fg2);
+      font: inherit;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+    }
+    #t3sr .t3sr-sa-filter:hover {
+      color: var(--fg1);
+      border-color: var(--line-strong);
+    }
+    #t3sr .t3sr-sa-filter.is-active {
+      background: var(--fg1);
+      color: var(--bg);
+      border-color: transparent;
+    }
+    #t3sr .t3sr-sa-body {
+      min-height: 0;
+      flex: 1;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: 10px 12px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    #t3sr .t3sr-sa-group {
+      flex: none;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: var(--surface);
+      overflow: hidden;
+    }
+    #t3sr .t3sr-sa-ghead {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border-bottom: 1px solid var(--line);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--fg2);
+      background: var(--ctrl);
+    }
+    #t3sr .t3sr-sa-glink {
+      color: var(--fg1);
+      text-decoration: none;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+    }
+    #t3sr .t3sr-sa-glink:hover { text-decoration: underline; }
+    #t3sr .t3sr-sa-item {
+      flex: none;
+      display: block;
+      padding: 9px 10px;
+      text-decoration: none;
+      color: inherit;
+      background: var(--bg);
+      transition: background-color 0.12s ease;
+    }
+    #t3sr .t3sr-sa-item + .t3sr-sa-item {
+      border-top: 1px solid var(--line);
+    }
+    #t3sr .t3sr-sa-item:hover {
+      background: var(--hover);
+    }
+    #t3sr .t3sr-sa-itop {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    #t3sr .t3sr-sa-title {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--fg1);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+    }
+    #t3sr .t3sr-sa-st {
+      font-size: 10px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 999px;
+      border: 1px solid var(--line-strong);
+      color: var(--fg2);
+      flex: none;
+      text-transform: lowercase;
+    }
+    #t3sr .t3sr-sa-st[data-status="running"],
+    #t3sr .t3sr-sa-st[data-status="starting"],
+    #t3sr .t3sr-sa-st[data-status="queued"],
+    #t3sr .t3sr-sa-st[data-status="preparing"] {
+      color: #059669;
+      border-color: rgba(16, 185, 129, 0.45);
+      background: rgba(16, 185, 129, 0.08);
+    }
+    #t3sr.dark .t3sr-sa-st[data-status="running"],
+    #t3sr.dark .t3sr-sa-st[data-status="starting"],
+    #t3sr.dark .t3sr-sa-st[data-status="queued"],
+    #t3sr.dark .t3sr-sa-st[data-status="preparing"] {
+      color: #34d399;
+    }
+    #t3sr .t3sr-sa-st[data-status="failed"],
+    #t3sr .t3sr-sa-st[data-status="error"] {
+      color: #dc2626;
+      border-color: rgba(220, 38, 38, 0.4);
+      background: rgba(220, 38, 38, 0.08);
+    }
+    #t3sr.dark .t3sr-sa-st[data-status="failed"],
+    #t3sr.dark .t3sr-sa-st[data-status="error"] {
+      color: #f87171;
+    }
+    #t3sr .t3sr-sa-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 3px;
+      font-size: 10.5px;
+      color: var(--fg3);
+    }
+    #t3sr .t3sr-sa-model {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+    }
+    #t3sr .t3sr-sa-time {
+      flex: none;
+      font-variant-numeric: tabular-nums;
+    }
+    #t3sr .t3sr-sa-preview {
+      margin-top: 4px;
+      font-size: 11px;
+      color: var(--fg2);
+      line-height: 1.4;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    @media (width < 768px) {
+      #t3sr .t3sr-sa-badge {
+        top: var(--t3ux-tools-top, max(60px, env(safe-area-inset-top)));
+        right: calc(84px + env(safe-area-inset-right));
+        bottom: auto;
+        height: 44px;
+        max-width: min(142px, 42vw);
+        overflow: hidden;
+      }
+      html[data-t3ux-tools-hidden] #t3sr .t3sr-sa-badge,
+      #t3sr .t3sr-sa-badge[aria-expanded="true"] { display: none; }
+      #t3sr .t3sr-sa-head button, #t3sr .t3sr-sa-filter, #t3sr .t3sr-sa-glink {
+        min-height: 44px;
+        min-width: 44px;
+        line-height: 44px;
+      }
+      #t3sr .t3sr-sa-filter { flex: none; }
+      #t3sr .t3sr-sa-item { min-height: 44px; padding-block: 12px; }
+    }
+    #t3sr .t3sr-sa-foot {
+      padding: 6px 12px;
+      border-top: 1px solid var(--line);
+      font-size: 10.5px;
+      color: var(--fg3);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex: none;
+    }
   ` });
 
   const trigger = iconBtn("サブエージェント設定", ICON_ROSTER, () => setQuick(quick.hidden), "t3sr-trigger");
@@ -976,17 +1253,31 @@
   const quick = box("t3sr-panel t3sr-quick");
   const banner = box("t3sr-panel t3sr-banner");
   const notice = box("t3sr-panel t3sr-notice");
+  const saBadge = el("button", {
+    type: "button",
+    className: "t3sr-sa-badge",
+    onclick: () => setSubagentsOpen(saDrawer.hidden),
+    title: "サブエージェント一覧"
+  });
+  saBadge.setAttribute("aria-label", "サブエージェント一覧");
+  saBadge.setAttribute("aria-expanded", "false");
+  const saBackdrop = box("t3sr-sa-backdrop");
+  saBackdrop.hidden = true;
+  const saDrawer = box("t3sr-panel t3sr-sa-drawer");
+  saDrawer.setAttribute("role", "dialog");
+  saDrawer.setAttribute("aria-label", "サブエージェント一覧");
   const dialog = el("dialog", { className: "t3sr-panel" });
   const body = box("t3sr-dbody");
   quick.setAttribute("role", "dialog");
   notice.setAttribute("role", "status");
   for (const node of [quick, dialog]) node.setAttribute("aria-label", "サブエージェント設定");
-  for (const node of [trigger, navBtn, embed, quick, banner, notice]) node.hidden = true;
-  root.append(trigger, navBtn, embed, quick, banner, notice, dialog);
+  for (const node of [trigger, navBtn, embed, quick, banner, notice, saBadge, saDrawer]) node.hidden = true;
+  root.append(trigger, navBtn, embed, quick, banner, notice, saBadge, saBackdrop, saDrawer, dialog);
 
   let state, base, online = false, loading = false, saving = false, revision = 0;
   let anchor, tab = 0, draft, originalConfig, dirty = false, search = "", onlySubagent = false, previewId = 0, noticeTimer;
   let pluginTabActive = false;
+  let saData = null, saFilter = "all", saTimer = null, saLoading = false;
 
   const providers = () => state?.catalog?.providers || [];
   const models = () => providers().flatMap(p => p.models || []);
@@ -1038,7 +1329,10 @@
       if (version !== revision) return;
       online = !!live?.config;
       state = online ? live : snapshot?.config ? snapshot : state;
+      if (!saData && state?.subagents) saData = state.subagents;
+      else if (!online && snapshot?.subagents) saData = snapshot.subagents;
       if (!quick.hidden) renderQuick();
+      if (!saDrawer.hidden) renderSubagents();
       if ((dialog.open || pluginTabActive) && !dirty && (!draft || dialog.dataset.online !== String(online))) renderSettings(true);
       schedule();
     } finally {
@@ -1186,12 +1480,214 @@
     controls.append(qlist);
     scroll.append(controls);
 
+    const runningNow = currentSubagents().runningCount || 0;
+    const saBtn = el("button", { type: "button", className: "t3sr-menu-item", onclick: () => { setQuick(false); setSubagentsOpen(true); } },
+      span("", runningNow > 0 ? `サブエージェント一覧（稼働 ${runningNow}）` : "サブエージェント一覧"),
+      span("", "")
+    );
+    saBtn.lastChild.innerHTML = ICON_ARROW;
     const footBtn = el("button", { type: "button", className: "t3sr-menu-item", onclick: openSettings },
       span("", "詳細設定を開く"),
       span("", "")
     );
     footBtn.lastChild.innerHTML = ICON_ARROW;
-    quick.replaceChildren(head, scroll, box("t3sr-qfoot", footBtn));
+    quick.replaceChildren(head, scroll, box("t3sr-qfoot", saBtn, footBtn));
+  }
+
+  const isRunningStatus = st => /^(running|starting|queued|preparing)$/i.test(st || "");
+  const isFailedStatus = st => /^(failed|error|cancelled|interrupted)$/i.test(st || "");
+  const currentSubagents = () => saData || state?.subagents || { environmentId: "", runningCount: 0, totalCount: 0, items: [] };
+
+  function fmtDuration(ms) {
+    if (!Number.isFinite(ms) || ms < 0) return "";
+    const sec = Math.floor(ms / 1000);
+    if (sec < 60) return sec + "s";
+    const min = Math.floor(sec / 60);
+    if (min < 60) return min + "m " + (sec % 60) + "s";
+    const hr = Math.floor(min / 60);
+    return hr + "h " + (min % 60) + "m";
+  }
+
+  function fmtTime(iso) {
+    if (!iso) return "";
+    const t = Date.parse(iso);
+    if (!Number.isFinite(t)) return "";
+    const d = new Date(t);
+    return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  }
+
+  function threadHref(envId, threadId) {
+    if (!envId || !threadId) return "";
+    return "/" + encodeURIComponent(envId) + "/" + encodeURIComponent(threadId);
+  }
+
+  function navigateToThread(href) {
+    if (!href) return;
+    history.pushState({}, "", href);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    setSubagentsOpen(false);
+  }
+
+  async function refreshSubagents(force = false) {
+    if (saLoading) return;
+    saLoading = true;
+    try {
+      if (online && base) {
+        const data = await request(base + "/api/subagents" + (force ? "?refresh=1" : "")).catch(() => null);
+        if (data && Array.isArray(data.items)) {
+          saData = data;
+          if (!saDrawer.hidden) renderSubagents();
+          updateSubagentBadge();
+          return;
+        }
+      }
+      const snapshot = await request("/t3-subagent-roster-state.json?_=" + Date.now()).catch(() => null);
+      if (snapshot?.subagents && Array.isArray(snapshot.subagents.items)) {
+        saData = snapshot.subagents;
+        if (!saDrawer.hidden) renderSubagents();
+        updateSubagentBadge();
+      }
+    } finally {
+      saLoading = false;
+    }
+  }
+
+  function setSubagentsOpen(open) {
+    if (open && !pluginEnabled()) return;
+    saBackdrop.hidden = saDrawer.hidden = !open;
+    saBadge.setAttribute("aria-expanded", String(open));
+    if (saTimer) { clearInterval(saTimer); saTimer = null; }
+    if (open) {
+      renderSubagents();
+      void refreshSubagents(true);
+      saTimer = setInterval(() => {
+        if (!saDrawer.hidden && !document.hidden) void refreshSubagents(false);
+      }, 5000);
+    }
+    schedule();
+  }
+
+  function updateSubagentBadge() {
+    if (!pluginEnabled() || dialog.open || pluginTabActive) {
+      saBadge.hidden = true;
+      if (!saDrawer.hidden && !pluginEnabled()) setSubagentsOpen(false);
+      return;
+    }
+    const data = currentSubagents();
+    const running = data.runningCount || 0;
+    saBadge.hidden = false;
+    saBadge.classList.toggle("is-running", running > 0);
+    if (saBadge.dataset.running === String(running)) return;
+    saBadge.dataset.running = String(running);
+    saBadge.innerHTML = (running > 0 ? '<span class="t3sr-sa-dot"></span>' : ICON_ACTIVITY)
+      + '<span>' + (running > 0 ? `Subagents ${running}` : 'Subagents') + '</span>';
+    saBadge.title = running > 0 ? `稼働中のサブエージェント: ${running} 件` : "サブエージェント一覧";
+  }
+
+  function renderSubagents(resetScroll = false) {
+    const data = currentSubagents();
+    const envId = data.environmentId || "";
+    const allItems = Array.isArray(data.items) ? data.items : [];
+    const filtered = allItems.filter(it => {
+      const st = (it.status || "").toLowerCase();
+      if (saFilter === "running") return isRunningStatus(st);
+      if (saFilter === "completed") return st === "completed";
+      if (saFilter === "failed") return isFailedStatus(st);
+      return true;
+    });
+
+    const groups = [];
+    const gmap = new Map();
+    for (const it of filtered) {
+      const tid = it.threadId || "";
+      let g = gmap.get(tid);
+      if (!g) {
+        g = { threadId: tid, parentTitle: it.parentTitle || tid || "（親スレッド不明）", running: 0, items: [] };
+        gmap.set(tid, g);
+        groups.push(g);
+      }
+      if (isRunningStatus(it.status)) g.running++;
+      g.items.push(it);
+    }
+
+    const head = box("t3sr-sa-head",
+      box("t3sr-row",
+        span("t3sr-qtitle", "Subagents"),
+        data.runningCount > 0 ? span("t3sr-pct", `稼働 ${data.runningCount}`) : null
+      ),
+      box("t3sr-row",
+        iconBtn("更新", ICON_REFRESH, () => void refreshSubagents(true)),
+        iconBtn("閉じる", ICON_CLOSE, () => setSubagentsOpen(false))
+      )
+    );
+
+    const filterDefs = [
+      ["all", "All"],
+      ["running", "Running"],
+      ["completed", "Completed"],
+      ["failed", "Failed"]
+    ];
+    const filters = box("t3sr-sa-filters", ...filterDefs.map(([k, lbl]) => el("button", {
+      type: "button",
+      className: "t3sr-sa-filter" + (saFilter === k ? " is-active" : ""),
+      onclick: () => { saFilter = k; renderSubagents(true); }
+    }, lbl)));
+
+    const list = box("t3sr-sa-body");
+    if (data.error) {
+      list.append(box("t3sr-warn", "取得エラー: " + data.error));
+    }
+    if (!groups.length) {
+      list.append(box("t3sr-muted", "該当するサブエージェントはありません。"));
+    } else {
+      const now = Date.now();
+      for (const g of groups) {
+        const pHref = threadHref(envId, g.threadId);
+        const pLink = pHref
+          ? el("a", { className: "t3sr-sa-glink", href: pHref, title: g.parentTitle, onclick: e => { e.preventDefault(); navigateToThread(pHref); } }, g.parentTitle)
+          : span("t3sr-sa-glink", g.parentTitle);
+        const card = box("t3sr-sa-group",
+          box("t3sr-sa-ghead", pLink, span("t3sr-pct", g.running > 0 ? `${g.running}/${g.items.length}` : String(g.items.length)))
+        );
+        for (const it of g.items) {
+          const cHref = threadHref(envId, it.childThreadId || it.threadId);
+          const st = (it.status || "unknown").toLowerCase();
+          const startMs = Date.parse(it.startedAt || it.updatedAt || "");
+          const timeLabel = isRunningStatus(st)
+            ? (Number.isFinite(startMs) ? fmtDuration(now - startMs) + " 経過" : "稼働中")
+            : (fmtTime(it.completedAt || it.updatedAt) || "");
+          const modelLabel = [it.providerInstanceId || it.provider, it.model].filter(Boolean).join(" · ") || "—";
+          const stBadge = span("t3sr-sa-st", st);
+          stBadge.dataset.status = st;
+          const itemEl = el(cHref ? "a" : "div", {
+            className: "t3sr-sa-item",
+            ...(cHref ? { href: cHref, onclick: e => { e.preventDefault(); navigateToThread(cHref); } } : {})
+          },
+            box("t3sr-sa-itop",
+              span("t3sr-sa-title", it.title || it.subagentId || "サブエージェント"),
+              stBadge
+            ),
+            box("t3sr-sa-meta",
+              span("t3sr-sa-model", modelLabel),
+              span("t3sr-sa-time", timeLabel)
+            ),
+            it.resultPreview ? box("t3sr-sa-preview", it.resultPreview) : null
+          );
+          card.append(itemEl);
+        }
+        list.append(card);
+      }
+    }
+
+    const foot = box("t3sr-sa-foot",
+      span("", online ? "5秒ごとに自動更新" : "オフライン（スナップショット）"),
+      span("", `全 ${data.totalCount ?? allItems.length} 件`)
+    );
+    const scrollTop = saDrawer.querySelector(".t3sr-sa-body")?.scrollTop || 0;
+    const scrollLeft = saDrawer.querySelector(".t3sr-sa-filters")?.scrollLeft || 0;
+    saDrawer.replaceChildren(head, filters, list, foot);
+    if (!resetScroll) list.scrollTop = scrollTop;
+    filters.scrollLeft = scrollLeft;
   }
 
   const tabs = ["モデル管理", "役割 (Roster)", "残量・切り上げガード", "解決プレビュー"];
@@ -1931,6 +2427,7 @@
     const settingsScroll = settingsModal?.querySelector("[data-settings-page-scroll]") || null;
     syncSettingsNav(settingsModal, settingsScroll);
     const settings = !!settingsModal || !!settingsScroll || /^\/settings(?:\/|$)/.test(location.pathname);
+    updateSubagentBadge();
 
     if (dialog.open) {
       const width = Math.min(780, w - 24);
@@ -2001,6 +2498,7 @@
     });
     document.addEventListener("pointerdown", e => {
       if (!quick.hidden && !quick.contains(e.target) && !trigger.contains(e.target)) setQuick(false);
+      if (!saDrawer.hidden && !saDrawer.contains(e.target) && !saBadge.contains(e.target) && !quick.contains(e.target)) setSubagentsOpen(false);
       if (pluginTabActive && e.target instanceof Element && e.target.closest('nav[role="navigation"]') && !navBtn.contains(e.target)) {
         pluginTabActive = false;
         embed.hidden = true;
@@ -2011,6 +2509,7 @@
       if (e.key === "Escape") {
         if (dialog.open) { e.preventDefault(); closeSettings(); }
         else if (pluginTabActive) { e.preventDefault(); closeSettings(); }
+        else if (!saDrawer.hidden) { e.preventDefault(); setSubagentsOpen(false); }
         else if (!quick.hidden) { setQuick(false); trigger.focus(); }
       }
     }, true);

@@ -18,6 +18,7 @@ import (
 	"github.com/Parumezatizu/t3code-subagent-roster/internal/config"
 	"github.com/Parumezatizu/t3code-subagent-roster/internal/injector"
 	"github.com/Parumezatizu/t3code-subagent-roster/internal/router"
+	"github.com/Parumezatizu/t3code-subagent-roster/internal/subagents"
 )
 
 type HiddenModelEntry struct {
@@ -36,6 +37,7 @@ type PublicState struct {
 	Catalog              *catalog.Snapshot                          `json:"catalog"`
 	Resolved             map[string]router.ResolveResult            `json:"resolved"`
 	HiddenModels         []HiddenModelEntry                         `json:"hiddenModels"`
+	Subagents            subagents.Snapshot                         `json:"subagents"`
 }
 
 type Server struct {
@@ -51,6 +53,10 @@ type Server struct {
 
 	mu          sync.RWMutex
 	lastCatalog *catalog.Snapshot
+
+	subMu      sync.Mutex
+	subCache   subagents.Snapshot
+	subCacheAt time.Time
 }
 
 func New(t3Home, pluginDir, bindHost string, bindPort int, store *config.Store, embeddedJS []byte) *Server {
@@ -135,7 +141,29 @@ func (s *Server) BuildPublicState(parentProvider, parentModel string) PublicStat
 		Catalog:   snap,
 		Resolved:  all["standard"], ResolvedByComplexity: all, WindDown: wd,
 		HiddenModels: hidden,
+		Subagents:    s.getSubagents(false, subagents.DefaultLimit).Compact(subagents.SnapshotLimit),
 	}
+}
+
+const subagentsCacheTTL = 2500 * time.Millisecond
+
+func (s *Server) getSubagents(force bool, limit int) subagents.Snapshot {
+	if limit <= 0 {
+		limit = subagents.DefaultLimit
+	}
+	s.subMu.Lock()
+	defer s.subMu.Unlock()
+	if !force && !s.subCacheAt.IsZero() && time.Since(s.subCacheAt) < subagentsCacheTTL && limit <= subagents.DefaultLimit {
+		return s.subCache
+	}
+	fetchLimit := limit
+	if fetchLimit < subagents.DefaultLimit {
+		fetchLimit = subagents.DefaultLimit
+	}
+	snap := subagents.Load(s.t3Home, fetchLimit)
+	s.subCache = snap
+	s.subCacheAt = time.Now()
+	return snap
 }
 
 func (s *Server) SyncClients(includeJS bool) error {
@@ -182,6 +210,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/quick", s.handleQuick)
 	mux.HandleFunc("/api/model-rule", s.handleModelRule)
 	mux.HandleFunc("/api/provider-rule", s.handleProviderRule)
+	mux.HandleFunc("GET /api/subagents", s.handleSubagents)
 	mux.HandleFunc("/api/resolve", s.handleResolve)
 	mux.HandleFunc("/api/reset", s.handleReset)
 	return s.withGuardAndCORS(mux)
@@ -255,6 +284,11 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "port": s.bindPort})
+}
+
+func (s *Server) handleSubagents(w http.ResponseWriter, r *http.Request) {
+	force := r.URL.Query().Get("refresh") == "1" || r.URL.Query().Get("refresh") == "true"
+	writeJSON(w, http.StatusOK, s.getSubagents(force, subagents.DefaultLimit))
 }
 
 func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
